@@ -1,0 +1,19 @@
+#!/bin/bash
+# hue2lox watchdog: makes sure the event daemon is running.
+# Cheap by design - when the daemon is alive this ends after one kill -0.
+export PERL5LIB=/opt/loxberry/libs/perllib
+
+PIDFILE=/dev/shm/hue2lox/eventd.pid
+
+if [ -f "$PIDFILE" ]; then
+    PID=$(cat "$PIDFILE" 2>/dev/null)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+        exit 0
+    fi
+fi
+
+# Not running. The daemon detaches itself, and exits at once when it is
+# disabled, when no bridge is configured, or when another instance holds
+# the lock - so starting it blindly is safe.
+perl REPLACELBPBINDIR/hue_eventd.pl >/dev/null 2>&1
+exit 0

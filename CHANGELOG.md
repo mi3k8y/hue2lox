@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.5.0 - 2026-11-29
+- Copy scenes between rooms and zones (Hue API v2): "Copy to..." on the Scene numbers tab, with a choice of target rooms and zones on every bridge, including "all rooms and zones where it is missing"
+- The copy takes the palette (color, color_temperature, dimming, effects), the per-light looks (on, brightness, xy colour, colour temperature, gradient points and mode), auto-dynamic, speed and the scene image from the source, spreads the looks over the target's lights and adapts them to each light (gradient only on gradient lights, xy converted to colour temperature for white-ambiance lights, brightness only for white lights)
+- The copy gets the same name and therefore the same scene number; a scene of the same name that already exists in the target is never overwritten, only reported
+- Source per scene selectable on the Scene numbers tab (default: the room or zone with the most lights)
+- New Loxone command `grouped_light/<uuid>/scene_copy=<number>` (template field, off by default); results go to the live events and the plugin log
+- Fixed: commands from Loxone now see scene numbers and sources assigned after the daemon started
+
+## 0.4.0
+- Scene numbers: one number per scene name, the same in every room, zone and bridge; `grouped_light/<uuid>/scene=<number>` and a state input with the active scene number per room
+
+## 0.3.0
+- Selection of exported resources and fields (rooms and zones by default), per-field Loxone templates
+
+## 0.2.0
+- Rewrite: event daemon with one listener per bridge, UDP states and commands, Tap Dial buttons and rotary, sensors, scenes, smart scenes, entertainment areas

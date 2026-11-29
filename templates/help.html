@@ -1,0 +1,41 @@
+<h2>hue2lox</h2>
+<p>Connects one or more Philips Hue Bridges (API v2) with the Loxone Miniserver in both directions.</p>
+
+<h3>Setup</h3>
+<ol>
+  <li><strong>Bridges &amp; settings:</strong> enter the bridge IP address, press the link button on the bridge,
+      click <em>Register</em>, then <em>Add bridge</em>. Repeat for every bridge.</li>
+  <li>Check the Miniserver address and the two UDP ports.</li>
+  <li><strong>Devices:</strong> every light, room, scene, button, dial and sensor is listed with its current state.
+      Use the test buttons to check the control path and <em>Show live events</em> to see button presses and dial rotations as they happen.</li>
+  <li><strong>Loxone templates:</strong> download the Virtual UDP Input (states and events) and the Virtual Output (commands)
+      and import them into Loxone Config.</li>
+</ol>
+
+<h3>How it works</h3>
+<p>A background daemon keeps one event stream open per bridge. Every change is forwarded to the Miniserver as UDP text
+(<code>hue/&lt;type&gt;/&lt;uuid&gt;/&lt;field&gt;=&lt;value&gt;</code>), only when a value actually changes. The same daemon listens on a
+UDP port for commands from the Miniserver (<code>&lt;type&gt;/&lt;uuid&gt;/&lt;key&gt;=&lt;value&gt;</code>) and forwards them to the right bridge.
+A watchdog (cron, every minute) restarts the daemon if it is not running.</p>
+
+<h3>Scenes by number</h3>
+<p>Every scene name has one number (tab <em>Scene numbers</em>) that is valid in every room and zone.
+<code>grouped_light/&lt;uuid&gt;/scene=&lt;n&gt;</code> recalls scene n of that room;
+<code>hue/grouped_light/&lt;uuid&gt;/scene=&lt;n&gt;</code> reports the active one (0 = none).</p>
+
+<h3>Copying scenes</h3>
+<p>On the <em>Scene numbers</em> tab, <em>Copy to...</em> creates a scene in other rooms and zones from the chosen source scene
+(palette, colours, brightness, gradient points, auto-dynamic and speed, spread over the target's lights). The copy has the same name and so the same number.
+Existing scenes of that name are never overwritten. From Loxone: <code>grouped_light/&lt;uuid&gt;/scene_copy=&lt;n&gt;</code>.</p>
+
+<h3>Tap Dial Switch</h3>
+<p>Appears as four buttons and one dial. Buttons deliver a pulse per event (<code>short_release</code>, <code>long_press</code>, ...)
+and an event code. The dial delivers signed steps, a pulse per direction (<code>cw</code> / <code>ccw</code>) and a virtual
+position 0-100.</p>
+
+<h3>Troubleshooting</h3>
+<ul>
+  <li>Nothing arrives in Loxone: check the UDP port of the Virtual UDP Input and the Miniserver address; the UDP monitor in Loxone Config shows the datagrams.</li>
+  <li>Commands do nothing: watch <em>Show live events</em> on the Devices tab - every received command is listed with the answer of the bridge.</li>
+  <li>The bridge got a new IP address: change it in the bridge table and click <em>Save</em>.</li>
+</ul>

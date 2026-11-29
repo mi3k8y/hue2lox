@@ -1,0 +1,742 @@
+<style>
+/* All controls carry data-role="none" so that jQuery Mobile leaves them
+   alone; everything they need is defined here. */
+.h2l { font-size: 14px; line-height: 1.45; color: #222; }
+.h2l * { box-sizing: border-box; }
+.h2l-nav { margin: 0 0 16px 0; border-bottom: 1px solid #ccc; }
+.h2l .h2l-nav a {
+  display: inline-block; padding: 8px 16px; margin: 0 2px -1px 0;
+  background: #ececec; border: 1px solid #ccc; border-radius: 4px 4px 0 0;
+  text-decoration: none !important; color: #333 !important; font-weight: normal !important;
+  text-shadow: none !important;
+}
+.h2l .h2l-nav a.h2l-active { background: #fff; border-bottom-color: #fff; color: #000 !important; font-weight: bold !important; }
+
+.h2l-card { border: 1px solid #ddd; border-radius: 6px; padding: 14px 16px; margin: 0 0 14px 0; background: #fafafa; }
+.h2l-card h3 { margin: 0 0 10px 0; font-size: 15px; }
+.h2l-card h4 { margin: 16px 0 6px 0; font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: .05em; }
+.h2l-hint { color: #666; font-size: 13px; margin: 0 0 10px 0; }
+.h2l-muted { color: #999; }
+
+.h2l-msg { padding: 9px 14px; border-radius: 5px; margin: 0 0 12px 0; }
+.h2l-msg-ok  { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.h2l-msg-err { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.h2l-msg-warn { background: #fff3cd; color: #856404; border: 1px solid #ffe082; }
+
+.h2l-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+.h2l-dot-on  { background: #28a745; }
+.h2l-dot-off { background: #dc3545; }
+
+.h2l .h2l-btn {
+  display: inline-block; width: auto; margin: 0; padding: 6px 12px; border: 1px solid transparent; border-radius: 4px;
+  font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; white-space: nowrap;
+  text-decoration: none !important; text-shadow: none !important; font-weight: normal !important;
+  background: #6c757d; color: #fff !important; box-shadow: none;
+}
+.h2l .h2l-btn:hover { filter: brightness(0.92); }
+.h2l .h2l-btn-primary { background: #0d6efd; }
+.h2l .h2l-btn-ok      { background: #28a745; }
+.h2l .h2l-btn-danger  { background: #dc3545; }
+.h2l .h2l-btn-light   { background: #fff; color: #333 !important; border-color: #bbb; }
+.h2l .h2l-btn-sm      { padding: 3px 8px; font-size: 12px; }
+
+.h2l .h2l-in {
+  display: inline-block; width: 100%; margin: 0; padding: 6px 8px; border: 1px solid #bbb; border-radius: 4px;
+  font: inherit; font-size: 13px; background: #fff; color: #222; box-shadow: none;
+}
+.h2l-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 0 0 10px 0; }
+.h2l-field { display: flex; flex-direction: column; }
+.h2l-field label { font-size: 12px; color: #666; margin: 0 0 3px 0; }
+.h2l-w-s { width: 110px; } .h2l-w-m { width: 270px; } .h2l-w-l { width: 380px; }
+
+.h2l-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.h2l-table th { text-align: left; padding: 6px 8px; border-bottom: 2px solid #ddd; background: #f1f1f1; white-space: nowrap; }
+.h2l-table td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: middle; }
+.h2l-table tr:hover td { background: #f6f9ff; }
+.h2l-actions { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
+.h2l-actions form { margin: 0; display: inline; }
+.h2l code, .h2l-mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
+.h2l code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
+.h2l-topic { color: #333; word-break: break-all; }
+.h2l-badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #e3e7ee; color: #334; white-space: nowrap; }
+.h2l-live { max-height: 320px; overflow: auto; background: #111; color: #d7f7d7; border-radius: 5px; padding: 8px 10px; }
+.h2l-live div { white-space: pre-wrap; word-break: break-all; }
+.h2l-live .h2l-rx { color: #ffd479; }
+.h2l-live .h2l-nm { color: #8ab4f8; }
+.h2l-result { font-size: 12px; margin-left: 6px; }
+.h2l-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 10px 0; }
+.h2l-count { font-weight: bold; }
+.h2l .h2l-ck { width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer; }
+.h2l-table td.h2l-ckcell, .h2l-table th.h2l-ckcell { width: 34px; text-align: center; }
+.h2l-bulk { font-weight: normal; text-transform: none; letter-spacing: 0; margin-left: 10px; }
+.h2l .h2l-bulk a { color: #0d6efd !important; cursor: pointer; text-decoration: underline !important; font-weight: normal !important; }
+.h2l-table tr.h2l-off td { color: #999; }
+.h2l-badge.h2l-no { background: #fde9c8; color: #6b4300; }
+.h2l .h2l-num { width: 80px; text-align: right; }
+.h2l-fields label { display: inline-block; margin: 2px 14px 2px 0; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.h2l .h2l-fields .h2l-ck { margin: 0 5px 0 0; }
+.h2l .h2l-btn[disabled] { opacity: .45; cursor: not-allowed; }
+</style>
+
+<div class="h2l">
+
+<div class="h2l-nav">
+  <a data-ajax="false" href="index.cgi?page=bridges" class="<TMPL_IF PAGE_BRIDGES>h2l-active</TMPL_IF>">Bridges &amp; settings</a>
+  <a data-ajax="false" href="index.cgi?page=devices" class="<TMPL_IF PAGE_DEVICES>h2l-active</TMPL_IF>">Devices</a>
+  <a data-ajax="false" href="index.cgi?page=scenes"  class="<TMPL_IF PAGE_SCENES>h2l-active</TMPL_IF>">Scene numbers</a>
+  <a data-ajax="false" href="index.cgi?page=wizard"  class="<TMPL_IF PAGE_WIZARD>h2l-active</TMPL_IF>">Loxone templates</a>
+  <a data-ajax="false" href="index.cgi?page=logs"    class="<TMPL_IF PAGE_LOGS>h2l-active</TMPL_IF>">Logs</a>
+</div>
+
+<TMPL_LOOP NOTES><div class="h2l-msg h2l-msg-ok">&#10003; <TMPL_VAR TEXT></div></TMPL_LOOP>
+<TMPL_LOOP WARNS><div class="h2l-msg h2l-msg-warn">&#9888; <TMPL_VAR TEXT></div></TMPL_LOOP>
+<TMPL_LOOP ERRORS><div class="h2l-msg h2l-msg-err">&#10007; <TMPL_VAR TEXT></div></TMPL_LOOP>
+
+<!-- ============================================================ BRIDGES -->
+<TMPL_IF PAGE_BRIDGES>
+
+<div class="h2l-card">
+  <h3>Event daemon</h3>
+  <div class="h2l-actions">
+    <TMPL_IF DAEMON_RUNNING>
+      <span><span class="h2l-dot h2l-dot-on"></span><strong>Running</strong> &ndash; event streams open, commands accepted on UDP port <TMPL_VAR CMD_PORT>.</span>
+      <form method="post" action="index.cgi" data-ajax="false">
+        <input type="hidden" name="action" value="stop_daemon">
+        <button data-role="none" class="h2l-btn h2l-btn-danger" type="submit">Stop</button>
+      </form>
+    <TMPL_ELSE>
+      <span><span class="h2l-dot h2l-dot-off"></span><strong>Not running</strong>
+        <TMPL_IF BRIDGE_COUNT>
+          <TMPL_IF DAEMON_ENABLED>&ndash; the watchdog starts it within a minute.<TMPL_ELSE>&ndash; stopped manually.</TMPL_IF>
+        <TMPL_ELSE>&ndash; add a bridge first.</TMPL_IF>
+      </span>
+      <TMPL_IF BRIDGE_COUNT>
+      <form method="post" action="index.cgi" data-ajax="false">
+        <input type="hidden" name="action" value="start_daemon">
+        <button data-role="none" class="h2l-btn h2l-btn-ok" type="submit">Start</button>
+      </form>
+      </TMPL_IF>
+    </TMPL_IF>
+  </div>
+  <TMPL_UNLESS MS_IP_EFFECTIVE>
+  <div class="h2l-msg h2l-msg-warn" style="margin:10px 0 0 0;">No Miniserver address is known &ndash; state updates are not sent. Enter it below.</div>
+  </TMPL_UNLESS>
+</div>
+
+<div class="h2l-card">
+  <h3>Configured bridges (<TMPL_VAR BRIDGE_COUNT>)</h3>
+  <TMPL_IF BRIDGES>
+  <table class="h2l-table">
+    <tr><th style="width:24%">Name</th><th style="width:18%">IP address</th><th style="width:17%">Application key</th><th>Status</th><th style="width:150px">&nbsp;</th></tr>
+    <TMPL_LOOP BRIDGES>
+    <tr>
+      <td><input data-role="none" class="h2l-in" type="text" name="bridge_name" form="h2l_upd_<TMPL_VAR B_ID>" value="<TMPL_VAR B_NAME>"></td>
+      <td><input data-role="none" class="h2l-in h2l-mono" type="text" name="bridge_ip" form="h2l_upd_<TMPL_VAR B_ID>" value="<TMPL_VAR B_IP>"></td>
+      <td class="h2l-mono"><TMPL_VAR B_KEY></td>
+      <td><span class="h2l-dot <TMPL_IF B_OK>h2l-dot-on<TMPL_ELSE>h2l-dot-off</TMPL_IF>"></span><TMPL_VAR B_STATUS></td>
+      <td>
+        <div class="h2l-actions">
+          <form method="post" action="index.cgi" data-ajax="false" id="h2l_upd_<TMPL_VAR B_ID>">
+            <input type="hidden" name="action" value="update_bridge">
+            <input type="hidden" name="bridge_id" value="<TMPL_VAR B_ID>">
+            <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save</button>
+          </form>
+          <form method="post" action="index.cgi" data-ajax="false" onsubmit="return confirm('Remove this bridge?');">
+            <input type="hidden" name="action" value="remove_bridge">
+            <input type="hidden" name="bridge_id" value="<TMPL_VAR B_ID>">
+            <button data-role="none" class="h2l-btn h2l-btn-danger" type="submit">Remove</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    </TMPL_LOOP>
+  </table>
+  <TMPL_ELSE>
+  <p class="h2l-muted">No bridge configured yet.</p>
+  </TMPL_IF>
+</div>
+
+<div class="h2l-card">
+  <h3>Add a bridge</h3>
+  <p class="h2l-hint">1. Enter the bridge IP address (or let <em>Find bridges</em> look it up). &nbsp; 2. Press the round link button on the bridge. &nbsp;
+     3. Click <em>Register</em> within 30 seconds. &nbsp; 4. Click <em>Add bridge</em>. Repeat for every bridge in the house.</p>
+  <form method="post" action="index.cgi" data-ajax="false">
+    <input type="hidden" name="action" value="add_bridge">
+    <div class="h2l-row">
+      <div class="h2l-field h2l-w-m"><label>Bridge IP address</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="bridge_ip" id="h2l_ip" placeholder="192.168.1.x"></div>
+      <button data-role="none" class="h2l-btn h2l-btn-light" type="button" onclick="h2lFind()">Find bridges</button>
+      <button data-role="none" class="h2l-btn h2l-btn-ok" type="button" onclick="h2lRegister()">Register</button>
+      <span id="h2l_reg_status" class="h2l-result"></span>
+    </div>
+    <div class="h2l-row" id="h2l_found" style="display:none;"></div>
+    <div class="h2l-row">
+      <div class="h2l-field h2l-w-l"><label>Application key (filled in by Register, or paste an existing one)</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="app_key" id="h2l_key" autocomplete="off"></div>
+      <div class="h2l-field h2l-w-m"><label>Name (optional)</label>
+        <input data-role="none" class="h2l-in" type="text" name="bridge_name" id="h2l_name"></div>
+      <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Add bridge</button>
+    </div>
+  </form>
+</div>
+
+<div class="h2l-card">
+  <h3>Settings</h3>
+  <form method="post" action="index.cgi" data-ajax="false">
+    <input type="hidden" name="action" value="save_settings">
+    <h4>State updates: LoxBerry &rarr; Miniserver (UDP)</h4>
+    <div class="h2l-row">
+      <div class="h2l-field h2l-w-m"><label>Miniserver address (empty = Miniserver 1: <TMPL_VAR MS_IP_EFFECTIVE>)</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="ms_ip" value="<TMPL_VAR MS_IP>" placeholder="<TMPL_VAR MS_IP_EFFECTIVE>"></div>
+      <div class="h2l-field h2l-w-s"><label>UDP port</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="ms_port" value="<TMPL_VAR MS_PORT>"></div>
+      <div class="h2l-field h2l-w-m"><label>Resend all values every (min, 0 = never)</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="resend_min" value="<TMPL_VAR RESEND_MIN>"></div>
+    </div>
+    <h4>Commands: Miniserver &rarr; LoxBerry (UDP)</h4>
+    <div class="h2l-row">
+      <div class="h2l-field h2l-w-s"><label>UDP port</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="cmd_port" value="<TMPL_VAR CMD_PORT>"></div>
+      <div class="h2l-field"><label>&nbsp;</label><span class="h2l-hint" style="margin:0;">Virtual Output address: <code>/dev/udp/<TMPL_VAR LB_IP>/<TMPL_VAR CMD_PORT></code></span></div>
+    </div>
+    <h4>Buttons and rotary dials</h4>
+    <div class="h2l-row">
+      <div class="h2l-field h2l-w-m"><label>Event value returns to 0 after (ms, 0 = never)</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="event_reset_ms" value="<TMPL_VAR EVENT_RESET_MS>"></div>
+      <div class="h2l-field h2l-w-m"><label>Dial steps for position 0 &rarr; 100 (1000 = one turn)</label>
+        <input data-role="none" class="h2l-in h2l-mono" type="text" name="rotary_full_steps" value="<TMPL_VAR ROTARY_FULL>"></div>
+      <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save settings</button>
+    </div>
+  </form>
+</div>
+
+<script>
+function h2lStatus(text, ok) {
+  var el = document.getElementById('h2l_reg_status');
+  el.style.color = ok === true ? '#155724' : ok === false ? '#721c24' : '#856404';
+  el.textContent = text;
+}
+function h2lPost(params) {
+  return fetch('index.cgi', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params
+  }).then(function (r) { return r.json(); });
+}
+function h2lRegister() {
+  var ip = document.getElementById('h2l_ip').value.trim();
+  if (!ip) { h2lStatus('Enter the bridge IP address first.', false); return; }
+  h2lStatus('Asking the bridge for a key...');
+  h2lPost('action=register_bridge&bridge_ip=' + encodeURIComponent(ip)).then(function (d) {
+    if (d.ok) {
+      document.getElementById('h2l_key').value = d.app_key;
+      var n = document.getElementById('h2l_name');
+      if (!n.value && d.name) { n.value = d.name; }
+      h2lStatus('Key received. Click "Add bridge" to save it.', true);
+    } else {
+      h2lStatus(d.error, false);
+    }
+  }).catch(function (e) { h2lStatus('Request failed: ' + e, false); });
+}
+function h2lFind() {
+  var box = document.getElementById('h2l_found');
+  h2lStatus('Searching...');
+  h2lPost('action=find_bridges').then(function (d) {
+    box.innerHTML = '';
+    if (!d.ok) { h2lStatus(d.error, false); return; }
+    if (!d.bridges.length) { h2lStatus('No bridge found. Enter the IP address manually.', false); return; }
+    h2lStatus('');
+    d.bridges.forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('data-role', 'none');
+      btn.className = 'h2l-btn h2l-btn-light';
+      btn.textContent = b.ip + (b.known ? ' (already added)' : '');
+      btn.disabled = !!b.known;
+      btn.onclick = function () { document.getElementById('h2l_ip').value = b.ip; };
+      box.appendChild(btn);
+    });
+    box.style.display = 'flex';
+  }).catch(function (e) { h2lStatus('Request failed: ' + e, false); });
+}
+</script>
+
+</TMPL_IF>
+
+<!-- ============================================================ DEVICES -->
+<TMPL_IF PAGE_DEVICES>
+
+<div class="h2l-card">
+  <h3>Selection</h3>
+  <p class="h2l-hint">Tick what you want to use in Loxone. Only ticked entries are sent to the Miniserver and exported into the Loxone templates;
+    everything else stays quiet. Commands and the test buttons work for every entry, ticked or not.</p>
+  <TMPL_IF HAS_CACHE>
+  <TMPL_UNLESS SEL_SAVED>
+  <div class="h2l-msg h2l-msg-warn">No selection saved yet &ndash; the default is shown (rooms, zones, buttons and dials). Adjust it and click <em>Save selection</em>.</div>
+  </TMPL_UNLESS>
+  <div class="h2l-toolbar">
+    <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit" form="h2l_sel">Save selection</button>
+    <span><span class="h2l-count" id="h2l_count"><TMPL_VAR SEL_COUNT></span> of <TMPL_VAR SEL_TOTAL> selected</span>
+    <span id="h2l_dirty" class="h2l-result" style="color:#856404; display:none;">unsaved changes</span>
+  </div>
+  <div class="h2l-toolbar">
+    <div class="h2l-field h2l-w-m"><input data-role="none" class="h2l-in" type="text" id="h2l_filter" placeholder="Filter by name or type..." oninput="h2lFilter()"></div>
+    <label style="cursor:pointer;"><input data-role="none" class="h2l-ck" type="checkbox" id="h2l_only" onchange="h2lFilter()"> show selected only</label>
+  </div>
+  </TMPL_IF>
+  <div class="h2l-toolbar" style="margin-bottom:0;">
+    <form method="post" action="index.cgi" data-ajax="false" style="margin:0;">
+      <input type="hidden" name="action" value="discover">
+      <button data-role="none" class="h2l-btn h2l-btn-light" type="submit">Re-read devices from the bridges</button>
+    </form>
+    <button data-role="none" class="h2l-btn h2l-btn-light" type="button" id="h2l_live_btn" onclick="h2lLive()">Show live events</button>
+  </div>
+</div>
+
+<div class="h2l-card">
+  <h3>Test</h3>
+  <div class="h2l-toolbar" style="margin-bottom:0;">
+    <div class="h2l-field" style="flex:1; min-width:320px;"><input data-role="none" class="h2l-in h2l-mono" type="text" id="h2l_cmd"
+      placeholder="grouped_light/&lt;uuid&gt;/bri=40   (the 'cmd' button of a row fills in the prefix)"
+      onkeydown="if (event.key === 'Enter') { h2lSend(); }"></div>
+    <button data-role="none" class="h2l-btn h2l-btn-primary" type="button" onclick="h2lSend()">Send command</button>
+    <span class="h2l-result" id="h2l_cmd_result"></span>
+  </div>
+  <div id="h2l_live_box" style="display:none; margin-top:10px;">
+    <p class="h2l-hint">Everything sent to the Miniserver and every command received, newest first. Press a button or turn a dial to see which entry it is.</p>
+    <div class="h2l-live" id="h2l_live"></div>
+  </div>
+</div>
+
+<TMPL_IF HAS_CACHE>
+<form method="post" action="index.cgi" data-ajax="false" id="h2l_sel">
+<input type="hidden" name="action" value="save_expose">
+<TMPL_LOOP SECTIONS>
+<div class="h2l-card">
+  <h3><TMPL_VAR S_NAME> <span class="h2l-muted" style="font-weight:normal;">&ndash; read <TMPL_VAR S_FETCHED></span></h3>
+  <TMPL_UNLESS S_OK><div class="h2l-msg h2l-msg-warn">Last discovery failed (<TMPL_VAR S_ERROR>) &ndash; showing the previous device list.</div></TMPL_UNLESS>
+  <TMPL_LOOP CATS>
+  <div class="h2l-cat">
+  <h4><TMPL_VAR C_TITLE> (<TMPL_VAR C_COUNT>, <TMPL_VAR C_PICKED> selected)
+    <span class="h2l-bulk"><a onclick="h2lFold(this)" class="h2l-foldlink"><TMPL_IF C_FOLDED>show<TMPL_ELSE>hide</TMPL_IF></a>
+      &nbsp;|&nbsp; select: <a onclick="h2lBulk(this, true)">all</a> &middot; <a onclick="h2lBulk(this, false)">none</a></span></h4>
+  <table class="h2l-table" data-folded="<TMPL_VAR C_FOLDED>" <TMPL_IF C_FOLDED>style="display:none;"</TMPL_IF>>
+    <tr><th class="h2l-ckcell">Use</th><th style="width:25%">Name</th><th style="width:150px">Type</th><th style="width:140px">State</th><th>UDP topic prefix / fields</th><th style="width:190px">Test</th></tr>
+    <TMPL_LOOP ROWS>
+    <tr class="h2l-item<TMPL_UNLESS R_SEL> h2l-off</TMPL_UNLESS>">
+      <td class="h2l-ckcell"><input data-role="none" class="h2l-ck" type="checkbox" name="x" value="<TMPL_VAR R_RID>" <TMPL_IF R_SEL>checked</TMPL_IF> onchange="h2lChanged(this)"></td>
+      <td><TMPL_VAR R_NAME><TMPL_IF R_NO> <span class="h2l-badge h2l-no" title="Scene number">No. <TMPL_VAR R_NO></span></TMPL_IF><TMPL_IF R_DEVICE><br><span class="h2l-muted" style="font-size:11px;"><TMPL_VAR R_DEVICE></span></TMPL_IF></td>
+      <td><span class="h2l-badge"><TMPL_VAR R_TYPE></span></td>
+      <td><TMPL_VAR R_STATE></td>
+      <td><span class="h2l-mono h2l-topic"><TMPL_VAR R_TOPIC></span><br><span class="h2l-muted" style="font-size:11px;"><TMPL_VAR R_FIELDS></span></td>
+      <td>
+        <div class="h2l-actions">
+          <TMPL_IF R_ONOFF>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" data-cmd="<TMPL_VAR R_CMD>on=1" onclick="h2lCmd(this)">On</button>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" data-cmd="<TMPL_VAR R_CMD>on=0" onclick="h2lCmd(this)">Off</button>
+          </TMPL_IF>
+          <TMPL_IF R_BLINK>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" data-cmd="<TMPL_VAR R_CMD>alert=1" onclick="h2lCmd(this)">Blink</button>
+          </TMPL_IF>
+          <TMPL_IF R_RECALL>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" data-cmd="<TMPL_VAR R_CMD>recall=1" onclick="h2lCmd(this)">Recall</button>
+          </TMPL_IF>
+          <TMPL_IF R_CMD>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" data-prefix="<TMPL_VAR R_CMD>" onclick="h2lPrefix(this)" title="Put the command prefix into the test field">cmd</button>
+          </TMPL_IF>
+          <span class="h2l-result"></span>
+        </div>
+      </td>
+    </tr>
+    </TMPL_LOOP>
+  </table>
+  </div>
+  </TMPL_LOOP>
+</div>
+</TMPL_LOOP>
+<div class="h2l-toolbar">
+  <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save selection</button>
+</div>
+</form>
+<TMPL_ELSE>
+<div class="h2l-card"><p class="h2l-muted">No devices known yet. Add a bridge, then click <em>Re-read devices from the bridges</em>.</p></div>
+</TMPL_IF>
+
+<script>
+function h2lRun(cmd, out) {
+  out.style.color = '#856404'; out.textContent = '...';
+  fetch('/plugins/hue2lox/ctrl.cgi?c=' + encodeURIComponent(cmd), { cache: 'no-store' })
+    .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, text: t.trim() }; }); })
+    .then(function (r) {
+      out.style.color = r.ok ? '#155724' : '#721c24';
+      out.textContent = r.text;
+      if (r.ok) { setTimeout(function () { out.textContent = ''; }, 3000); }
+    })
+    .catch(function (e) { out.style.color = '#721c24'; out.textContent = String(e); });
+}
+function h2lCmd(btn) { h2lRun(btn.getAttribute('data-cmd'), btn.parentNode.querySelector('.h2l-result')); }
+function h2lSend() {
+  var v = document.getElementById('h2l_cmd').value.trim();
+  if (v) { h2lRun(v, document.getElementById('h2l_cmd_result')); }
+}
+function h2lPrefix(btn) {
+  var f = document.getElementById('h2l_cmd');
+  f.value = btn.getAttribute('data-prefix');
+  f.focus();
+  window.scrollTo(0, 0);
+}
+function h2lRecount() {
+  var n = document.querySelectorAll('#h2l_sel input[name="x"]:checked').length;
+  document.getElementById('h2l_count').textContent = n;
+  document.getElementById('h2l_dirty').style.display = 'inline';
+}
+function h2lChanged(box) {
+  var row = box.parentNode.parentNode;
+  row.className = box.checked ? 'h2l-item' : 'h2l-item h2l-off';
+  h2lRecount();
+  h2lFilter();
+}
+function h2lBulk(link, state) {
+  var cat = h2lCat(link);
+  if (!cat) { return; }
+  var rows = cat.querySelectorAll('tr.h2l-item');
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].style.display === 'none') { continue; }   // bulk actions respect the filter
+    var box = rows[i].querySelector('input[name="x"]');
+    box.checked = state;
+    rows[i].className = state ? 'h2l-item' : 'h2l-item h2l-off';
+  }
+  h2lRecount();
+}
+function h2lCat(el) {
+  while (el && el.className !== 'h2l-cat') { el = el.parentNode; }
+  return el;
+}
+function h2lFold(link) {
+  var table = h2lCat(link).querySelector('table');
+  var folded = table.getAttribute('data-folded') === '1';
+  table.setAttribute('data-folded', folded ? '0' : '1');
+  table.style.display = folded ? '' : 'none';
+  link.textContent = folded ? 'hide' : 'show';
+}
+function h2lFilter() {
+  var text = document.getElementById('h2l_filter').value.toLowerCase();
+  var only = document.getElementById('h2l_only').checked;
+  // While a filter is active every list is searched, folded or not
+  var tables = document.querySelectorAll('.h2l-cat table');
+  for (var t = 0; t < tables.length; t++) {
+    tables[t].style.display = (text || only || tables[t].getAttribute('data-folded') !== '1') ? '' : 'none';
+  }
+  var rows = document.querySelectorAll('tr.h2l-item');
+  for (var i = 0; i < rows.length; i++) {
+    var show = (!text || rows[i].textContent.toLowerCase().indexOf(text) >= 0)
+            && (!only || rows[i].querySelector('input[name="x"]').checked);
+    rows[i].style.display = show ? '' : 'none';
+  }
+}
+var h2lTimer = null;
+function h2lPoll() {
+  fetch('index.cgi?action=monitor', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var box = document.getElementById('h2l_live');
+      box.innerHTML = '';
+      if (!d.rows.length) {
+        box.textContent = d.running ? 'Nothing yet - press a button, turn a dial, switch a light.' : 'The event daemon is not running.';
+        return;
+      }
+      d.rows.forEach(function (row) {
+        var line = document.createElement('div');
+        if (row.dir === 'RX') { line.className = 'h2l-rx'; }
+        line.textContent = row.time + '  ' + (row.dir === 'RX' ? '<- cmd  ' : '-> MS   ') + row.text;
+        if (row.name) {
+          var nm = document.createElement('span');
+          nm.className = 'h2l-nm';
+          nm.textContent = '   ' + row.name;
+          line.appendChild(nm);
+        }
+        box.appendChild(line);
+      });
+    })
+    .catch(function () { /* next poll tries again */ });
+}
+function h2lLive() {
+  var box = document.getElementById('h2l_live_box');
+  var btn = document.getElementById('h2l_live_btn');
+  if (h2lTimer) {
+    clearInterval(h2lTimer); h2lTimer = null;
+    box.style.display = 'none'; btn.textContent = 'Show live events';
+  } else {
+    box.style.display = 'block'; btn.textContent = 'Hide live events';
+    h2lPoll(); h2lTimer = setInterval(h2lPoll, 1500);
+  }
+}
+</script>
+
+</TMPL_IF>
+
+<!-- ============================================================ SCENES -->
+<TMPL_IF PAGE_SCENES>
+
+<div class="h2l-card">
+  <h3>Scene numbers</h3>
+  <p class="h2l-hint">Loxone works with numbers, not with scene names. Every scene name found on your bridges has one number here,
+    and that number means the same scene in every room, zone and bridge. The list is read from the bridges themselves, so it holds exactly
+    the scenes you have &ndash; in your language, including your own. New scenes get the next free number; a number never changes by itself.</p>
+  <table class="h2l-table" style="margin-bottom:12px;">
+    <tr><th style="width:230px">Direction</th><th>Text</th><th style="width:38%">Meaning</th></tr>
+    <tr><td>Command (Virtual Output, analog)</td><td class="h2l-mono">grouped_light/<TMPL_VAR SCN_EXAMPLE>/scene=&lt;v&gt;</td><td>recalls scene number &lt;v&gt; of that room or zone; 0 does nothing</td></tr>
+    <tr><td>State (Virtual UDP Input, analog)</td><td class="h2l-mono">hue/grouped_light/<TMPL_VAR SCN_EXAMPLE>/scene=\v</td><td>number of the scene that is active there; 0 = none</td></tr>
+    <tr><td>Options</td><td class="h2l-mono">scene=&lt;v&gt;&amp;dynamic=1 &nbsp; &amp;bri=60 &nbsp; &amp;tt=2000</td><td>dynamic playback, brightness in %, transition in ms</td></tr>
+    <tr><td>Copy (Virtual Output, analog)</td><td class="h2l-mono">grouped_light/<TMPL_VAR SCN_EXAMPLE>/scene_copy=&lt;v&gt;</td><td>creates scene number &lt;v&gt; in that room or zone from its source (column on the right); an existing scene of that name is left alone. Result in the live events and the log.</td></tr>
+  </table>
+  <p class="h2l-hint">Both are part of the Loxone templates for every selected room and zone, so no single scene has to be ticked on the <em>Devices</em> tab.
+    A room that has no scene with the given number answers with an error in the live events.
+    An analog output only sends when its value changes: to recall the same number again, send 0 in between.</p>
+</div>
+
+<TMPL_IF SCN_ROWS>
+<div class="h2l-card">
+  <form method="post" action="index.cgi" data-ajax="false">
+    <input type="hidden" name="action" value="save_scene_numbers">
+    <div class="h2l-toolbar">
+      <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save numbers</button>
+      <a data-ajax="false" class="h2l-btn h2l-btn-light" href="index.cgi?action=download_scenes">Download the list (CSV)</a>
+      <span><TMPL_VAR SCN_COUNT> different scenes</span>
+      <div class="h2l-field h2l-w-m"><input data-role="none" class="h2l-in" type="text" id="h2l_sfilter" placeholder="Filter by scene or room..." oninput="h2lSceneFilter()"></div>
+    </div>
+    <table class="h2l-table">
+      <tr><th style="width:110px">Number</th><th style="width:22%">Scene</th><th>Rooms and zones that have it</th><th style="width:30%">Source for copies</th><th style="width:110px">&nbsp;</th></tr>
+      <TMPL_LOOP SCN_ROWS>
+      <tr class="h2l-srow" data-idx="<TMPL_VAR SC_IDX>">
+        <td><input data-role="none" class="h2l-in h2l-mono h2l-num" type="text" inputmode="numeric" name="<TMPL_VAR SC_FIELD>" value="<TMPL_VAR SC_NO>"></td>
+        <td><TMPL_VAR SC_NAME></td>
+        <td><span class="h2l-badge"><TMPL_VAR SC_COUNT></span> <span class="h2l-muted"><TMPL_VAR SC_ROOMS></span></td>
+        <td><select data-role="none" class="h2l-in" name="s_<TMPL_VAR SC_HEX>" id="h2lsrc_<TMPL_VAR SC_IDX>">
+          <TMPL_LOOP SC_SOURCES><option value="<TMPL_VAR SO_V>" <TMPL_IF SO_SEL>selected</TMPL_IF>><TMPL_VAR SO_T></option></TMPL_LOOP>
+        </select></td>
+        <td><button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" onclick="h2lCopyToggle(<TMPL_VAR SC_IDX>)">Copy to...</button></td>
+      </tr>
+      <tr class="h2l-copyrow" id="h2lcr_<TMPL_VAR SC_IDX>" style="display:none;">
+        <td></td>
+        <td colspan="4" style="background:#f6f9ff;">
+          <div class="h2l-hint" style="margin:4px 0 6px 0;">Copy <strong><TMPL_VAR SC_NAME></strong> from the source chosen on the left into
+            the ticked rooms and zones. Palette, colours, brightness, gradients, auto-dynamic and speed are taken over and spread over the target's lights;
+            the copy gets the same name and therefore number <strong><TMPL_VAR SC_NO></strong>. A scene of the same name that already exists is left alone.</div>
+          <div class="h2l-fields">
+            <label style="font-weight:bold;"><input data-role="none" class="h2l-ck" type="checkbox" name="missing" value="1" form="h2lc_<TMPL_VAR SC_IDX>"
+              onchange="h2lCopyMissing(<TMPL_VAR SC_IDX>, this.checked)">all rooms and zones where it is missing (<TMPL_VAR SC_MISSING>)</label><br>
+            <TMPL_LOOP SC_TARGETS>
+            <label<TMPL_IF CT_HAS> class="h2l-muted" title="already has this scene"</TMPL_IF>><input data-role="none" class="h2l-ck h2l-ct" type="checkbox" name="t" value="<TMPL_VAR CT_V>"
+              form="h2lc_<TMPL_VAR SC_IDX>" data-has="<TMPL_VAR CT_HAS>" <TMPL_IF CT_HAS>disabled</TMPL_IF>><TMPL_VAR CT_T><TMPL_IF CT_HAS> &ndash; has it</TMPL_IF></label>
+            </TMPL_LOOP>
+          </div>
+          <div class="h2l-toolbar" style="margin:8px 0 2px 0;">
+            <button data-role="none" class="h2l-btn h2l-btn-primary h2l-btn-sm" type="submit" form="h2lc_<TMPL_VAR SC_IDX>">Copy</button>
+            <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" onclick="h2lCopyToggle(<TMPL_VAR SC_IDX>)">Cancel</button>
+          </div>
+        </td>
+      </tr>
+      </TMPL_LOOP>
+    </table>
+    <div class="h2l-toolbar" style="margin:12px 0 0 0;">
+      <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save numbers</button>
+    </div>
+  </form>
+  <TMPL_LOOP SCN_ROWS>
+  <form method="post" action="index.cgi" data-ajax="false" id="h2lc_<TMPL_VAR SC_IDX>" onsubmit="return h2lCopySubmit(<TMPL_VAR SC_IDX>)">
+    <input type="hidden" name="action" value="copy_scene">
+    <input type="hidden" name="k" value="<TMPL_VAR SC_HEX>">
+    <input type="hidden" name="src" id="h2lcs_<TMPL_VAR SC_IDX>" value="">
+  </form>
+  </TMPL_LOOP>
+</div>
+<script>
+function h2lSceneFilter() {
+  var text = document.getElementById('h2l_sfilter').value.toLowerCase();
+  var rows = document.querySelectorAll('tr.h2l-srow');
+  for (var i = 0; i < rows.length; i++) {
+    var show = !text || rows[i].textContent.toLowerCase().indexOf(text) >= 0;
+    rows[i].style.display = show ? '' : 'none';
+    if (!show) { document.getElementById('h2lcr_' + rows[i].getAttribute('data-idx')).style.display = 'none'; }
+  }
+}
+function h2lCopyToggle(i) {
+  var r = document.getElementById('h2lcr_' + i);
+  r.style.display = r.style.display === 'none' ? '' : 'none';
+}
+function h2lCopyMissing(i, on) {
+  var boxes = document.querySelectorAll('#h2lcr_' + i + ' input.h2l-ct');
+  for (var j = 0; j < boxes.length; j++) {
+    if (boxes[j].getAttribute('data-has') !== '1') { boxes[j].checked = on; }
+  }
+}
+function h2lCopySubmit(i) {
+  var n = document.querySelectorAll('#h2lcr_' + i + ' input.h2l-ct:checked').length;
+  if (!n) { alert('Tick at least one room or zone.'); return false; }
+  document.getElementById('h2lcs_' + i).value = document.getElementById('h2lsrc_' + i).value;
+  return confirm('Create the scene in ' + n + ' room(s) / zone(s)?');
+}
+</script>
+<TMPL_ELSE>
+<div class="h2l-card"><p class="h2l-muted">No scenes known yet. Add a bridge and re-read the devices on the <em>Devices</em> tab.</p></div>
+</TMPL_IF>
+
+</TMPL_IF>
+
+<!-- ============================================================ WIZARD -->
+<TMPL_IF PAGE_WIZARD>
+
+<TMPL_IF WIZ_READY>
+<div class="h2l-card">
+  <h3>1. Fields per type</h3>
+  <p class="h2l-hint">Choose once which values and commands you need for each kind of entry. Like the selection on the <em>Devices</em> tab,
+    this applies to both: unticked fields are neither sent to the Miniserver nor put into the templates.</p>
+  <form method="post" action="index.cgi" data-ajax="false" id="h2l_fields">
+    <input type="hidden" name="action" value="save_fields">
+    <table class="h2l-table">
+      <tr><th style="width:190px">Type</th><th>Inputs (LoxBerry &rarr; Miniserver)</th><th style="width:34%">Outputs (commands)</th></tr>
+      <TMPL_LOOP WIZ_TYPES>
+      <tr>
+        <td><TMPL_VAR T_LABEL><br><span class="h2l-muted h2l-mono"><TMPL_VAR T_TYPE></span></td>
+        <td class="h2l-fields">
+          <TMPL_LOOP T_IN>
+          <label title="<TMPL_VAR F_TEXT>"><input data-role="none" class="h2l-ck" type="checkbox" name="fi" value="<TMPL_VAR F_KEY>" <TMPL_IF F_ON>checked</TMPL_IF> onchange="h2lFieldsDirty()"><span class="h2l-mono"><TMPL_VAR F_NAME></span><TMPL_IF F_PULSE> <span class="h2l-muted">pulse</span></TMPL_IF></label>
+          </TMPL_LOOP>
+        </td>
+        <td class="h2l-fields">
+          <TMPL_LOOP T_OUT>
+          <label><input data-role="none" class="h2l-ck" type="checkbox" name="fo" value="<TMPL_VAR F_KEY>" <TMPL_IF F_ON>checked</TMPL_IF> onchange="h2lFieldsDirty()"><TMPL_VAR F_TEXT></label>
+          </TMPL_LOOP>
+        </td>
+      </tr>
+      </TMPL_LOOP>
+    </table>
+    <div class="h2l-toolbar" style="margin:12px 0 0 0;">
+      <button data-role="none" class="h2l-btn h2l-btn-primary" type="submit">Save fields</button>
+      <span id="h2l_fields_dirty" class="h2l-result" style="color:#856404; display:none;">unsaved changes &ndash; save before downloading</span>
+    </div>
+  </form>
+</div>
+
+<div class="h2l-card">
+  <h3>2. Download the templates</h3>
+  <p class="h2l-hint">The templates contain the <strong><TMPL_VAR WIZ_N_RES></strong> entries selected on the
+    <a data-ajax="false" href="index.cgi?page=devices">Devices</a> tab with the fields above:
+    <strong><TMPL_VAR WIZ_N_IN></strong> inputs and <strong><TMPL_VAR WIZ_N_OUT></strong> outputs.</p>
+  <form method="get" action="index.cgi" data-ajax="false">
+    <div class="h2l-row">
+      <TMPL_IF WIZ_MULTI>
+      <div class="h2l-field h2l-w-l"><label>Bridge</label>
+        <select data-role="none" class="h2l-in" name="bridge_id">
+          <option value="">All bridges in one template (recommended)</option>
+          <TMPL_LOOP WIZ_BRIDGES><option value="<TMPL_VAR O_ID>"><TMPL_VAR O_NAME></option></TMPL_LOOP>
+        </select></div>
+      </TMPL_IF>
+      <div class="h2l-field h2l-w-l"><label>Transport for commands</label>
+        <select data-role="none" class="h2l-in" name="transport">
+          <option value="udp">UDP to the daemon (fast, recommended)</option>
+          <option value="http">HTTP to ctrl.cgi</option>
+        </select></div>
+    </div>
+    <div class="h2l-row">
+      <button data-role="none" class="h2l-btn h2l-btn-primary h2l-dl" type="submit" name="action" value="download_viu">Virtual UDP Input (states and events)</button>
+      <button data-role="none" class="h2l-btn h2l-btn-primary h2l-dl" type="submit" name="action" value="download_vo">Virtual Output (commands)</button>
+    </div>
+  </form>
+  <p class="h2l-hint" style="margin:0;">In Loxone Config select <em>Virtual Inputs</em> resp. <em>Virtual Outputs</em>, then <em>Predefined devices &rarr; Import template</em> and pick the downloaded file.
+    The Virtual UDP Input listens on port <strong><TMPL_VAR MS_PORT></strong>; the Virtual Output sends to
+    <code>/dev/udp/<TMPL_VAR LB_IP>/<TMPL_VAR CMD_PORT></code>.</p>
+</div>
+<script>
+function h2lFieldsDirty() {
+  document.getElementById('h2l_fields_dirty').style.display = 'inline';
+  var b = document.querySelectorAll('.h2l-dl');
+  for (var i = 0; i < b.length; i++) { b[i].disabled = true; }
+}
+</script>
+<TMPL_ELSE>
+<div class="h2l-card">
+  <div class="h2l-msg h2l-msg-warn" style="margin:0;">No devices known yet &ndash; add a bridge and run the discovery on the <a data-ajax="false" href="index.cgi?page=devices">Devices</a> tab first.</div>
+</div>
+</TMPL_IF>
+
+<div class="h2l-card">
+  <h3>States and events (LoxBerry &rarr; Miniserver)</h3>
+  <p class="h2l-hint">Every value is one line <code>hue/&lt;type&gt;/&lt;uuid&gt;/&lt;field&gt;=&lt;value&gt;</code>. Only selected entries and fields are sent: a value when it changes, and
+    all of them again after a restart and every <TMPL_VAR RESEND_MIN> minutes. Command recognition in Loxone: <code>hue/light/&lt;uuid&gt;/bri=\v</code>.</p>
+  <table class="h2l-table">
+    <tr><th style="width:230px">Type</th><th style="width:150px">Field</th><th>Meaning</th></tr>
+    <tr><td>light, grouped_light</td><td class="h2l-mono">on</td><td>0 / 1</td></tr>
+    <tr><td></td><td class="h2l-mono">bri</td><td>brightness 0&ndash;100 % as stored in the lamp (kept while the lamp is off)</td></tr>
+    <tr><td></td><td class="h2l-mono">level</td><td>0 when off, otherwise the brightness &ndash; what a Loxone dimmer shows</td></tr>
+    <tr><td>grouped_light</td><td class="h2l-mono">scene</td><td>number of the active scene of the room or zone, 0 = none (see <em>Scene numbers</em>)</td></tr>
+    <tr><td>light</td><td class="h2l-mono">ct, ctk</td><td>color temperature in mirek and in Kelvin</td></tr>
+    <tr><td></td><td class="h2l-mono">x, y</td><td>CIE color coordinates</td></tr>
+    <tr><td>scene</td><td class="h2l-mono">active</td><td>0 = inactive, 1 = active, 2 = dynamic</td></tr>
+    <tr><td>smart_scene, entertainment_configuration</td><td class="h2l-mono">active</td><td>0 / 1</td></tr>
+    <tr><td>motion, grouped_motion</td><td class="h2l-mono">motion</td><td>0 / 1</td></tr>
+    <tr><td>temperature</td><td class="h2l-mono">temperature</td><td>&deg;C</td></tr>
+    <tr><td>light_level, grouped_light_level</td><td class="h2l-mono">lux</td><td>lux</td></tr>
+    <tr><td>contact / tamper</td><td class="h2l-mono">contact / tamper</td><td>1 = closed / 1 = tampered</td></tr>
+    <tr><td>device_power</td><td class="h2l-mono">battery, battery_state</td><td>percent; 0 = normal, 1 = low, 2 = critical</td></tr>
+    <tr><td>zigbee_connectivity</td><td class="h2l-mono">online</td><td>0 / 1</td></tr>
+  </table>
+
+  <h4>Buttons (Tap Dial, dimmer switch, smart button, wall switch module)</h4>
+  <p class="h2l-hint">Each button is its own entry. Every press arrives twice in one datagram: as a <strong>pulse</strong> for a digital input and as an
+    <strong>event code</strong> for an analog input. The code returns to 0 after <TMPL_VAR EVENT_RESET_MS> ms, so the same press twice in a row is still two changes.</p>
+  <table class="h2l-table">
+    <tr><th style="width:230px">Pulse (digital input, no \v)</th><th style="width:150px">event=</th><th>When</th></tr>
+    <tr><td class="h2l-mono">.../initial_press</td><td>1</td><td>button goes down</td></tr>
+    <tr><td class="h2l-mono">.../repeat</td><td>2</td><td>repeatedly while held</td></tr>
+    <tr><td class="h2l-mono">.../short_release</td><td>3</td><td>released after a short press &ndash; the usual "click"</td></tr>
+    <tr><td class="h2l-mono">.../long_release</td><td>4</td><td>released after a long press</td></tr>
+    <tr><td class="h2l-mono">.../double_short_release</td><td>5</td><td>double click (devices that support it)</td></tr>
+    <tr><td class="h2l-mono">.../long_press</td><td>6</td><td>held long enough to count as a long press</td></tr>
+  </table>
+
+  <h4>Rotary dial (Tap Dial)</h4>
+  <table class="h2l-table">
+    <tr><th style="width:230px">Field</th><th>Meaning</th></tr>
+    <tr><td class="h2l-mono">.../steps=\v</td><td>signed steps of this rotation event: positive = clockwise, negative = counter-clockwise; 1000 steps = one full turn. Returns to 0 after <TMPL_VAR EVENT_RESET_MS> ms.</td></tr>
+    <tr><td class="h2l-mono">.../cw &nbsp; .../ccw</td><td>pulse for every rotation event clockwise / counter-clockwise (digital inputs, e.g. for the + / &minus; inputs of a dimmer block)</td></tr>
+    <tr><td class="h2l-mono">.../pos=\v</td><td>virtual position 0&ndash;100 kept by the plugin (<TMPL_VAR ROTARY_FULL> steps = full range) &ndash; can drive a dimmer directly</td></tr>
+  </table>
+</div>
+
+<div class="h2l-card">
+  <h3>Commands (Miniserver &rarr; LoxBerry)</h3>
+  <p class="h2l-hint">Send <code>&lt;type&gt;/&lt;uuid&gt;/&lt;key&gt;=&lt;value&gt;</code> to UDP port <TMPL_VAR CMD_PORT>; several keys are joined with <code>&amp;</code>.
+    The same text works over HTTP: <code><TMPL_VAR LB_HTTP>/plugins/hue2lox/ctrl.cgi?c=&lt;command&gt;</code>. They work for every entry, selected or not; the prefix of each entry is on the <em>Devices</em> tab.</p>
+  <table class="h2l-table">
+    <tr><th style="width:230px">Type</th><th style="width:190px">Key</th><th>Effect</th></tr>
+    <tr><td>light, grouped_light</td><td class="h2l-mono">on=0|1</td><td>switch off / on</td></tr>
+    <tr><td></td><td class="h2l-mono">bri=0..100</td><td>brightness; above 0 also switches on, 0 switches off (dimmer behaviour)</td></tr>
+    <tr><td></td><td class="h2l-mono">dim=-100..100</td><td>relative: brighter / darker by this many percent</td></tr>
+    <tr><td></td><td class="h2l-mono">ctk=2000..6500</td><td>color temperature in Kelvin (<span class="h2l-mono">ct=</span> takes mirek)</td></tr>
+    <tr><td></td><td class="h2l-mono">rgb=&lt;v&gt;</td><td>value of a Loxone Lighting Controller output: RGB (R + G&middot;1000 + B&middot;1000000) or tunable white (200000000 + brightness&middot;10000 + Kelvin)</td></tr>
+    <tr><td></td><td class="h2l-mono">x=..&amp;y=..</td><td>CIE color</td></tr>
+    <tr><td></td><td class="h2l-mono">tt=&lt;ms&gt;</td><td>transition time, added to any of the above</td></tr>
+    <tr><td></td><td class="h2l-mono">alert=1</td><td>blink once (identify)</td></tr>
+    <tr><td>grouped_light</td><td class="h2l-mono">scene=&lt;n&gt;</td><td>recall scene number n of that room or zone; optional <span class="h2l-mono">&amp;dynamic=1</span>, <span class="h2l-mono">&amp;bri=</span>, <span class="h2l-mono">&amp;tt=</span></td></tr>
+    <tr><td></td><td class="h2l-mono">scene_copy=&lt;n&gt;</td><td>create scene number n in that room or zone, copied from its source (tab <em>Scene numbers</em>); never overwrites</td></tr>
+    <tr><td>scene</td><td class="h2l-mono">recall=1</td><td>recall the scene</td></tr>
+    <tr><td></td><td class="h2l-mono">recall=2</td><td>recall as dynamic scene; optional <span class="h2l-mono">&amp;speed=0..1</span></td></tr>
+    <tr><td></td><td class="h2l-mono">bri=1..100, tt=&lt;ms&gt;</td><td>optional brightness and transition for the recall</td></tr>
+    <tr><td>smart_scene</td><td class="h2l-mono">on=0|1</td><td>deactivate / activate</td></tr>
+    <tr><td>entertainment_configuration</td><td class="h2l-mono">on=0|1</td><td>stop / start</td></tr>
+  </table>
+</div>
+
+</TMPL_IF>
+
+<!-- ============================================================ LOGS -->
+<TMPL_IF PAGE_LOGS>
+<div class="h2l-card">
+  <h3>Plugin logs</h3>
+  <TMPL_VAR LOGLIST ESCAPE=NONE>
+</div>
+</TMPL_IF>
+
+</div>
