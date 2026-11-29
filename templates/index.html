@@ -578,6 +578,50 @@ function h2lCopySubmit(i) {
   return confirm('Create the scene in ' + n + ' room(s) / zone(s)?');
 }
 </script>
+<TMPL_IF SMART_ROWS>
+<div class="h2l-card">
+  <h3 style="margin-top:0;">Smart scenes</h3>
+  <p class="h2l-hint">A smart scene such as <em>Natural light</em> switches between scenes of its room or zone by time of day.
+    Copying it first copies those scenes into the target (a scene of the same name that is already there is used as it is)
+    and then creates the smart scene with the same timeslots. A smart scene of the same name in the target is left alone.</p>
+  <table class="h2l-table">
+    <tr><th style="width:22%">Smart scene</th><th>Rooms and zones that have it</th><th style="width:34%">Source for copies</th><th style="width:110px">&nbsp;</th></tr>
+    <TMPL_LOOP SMART_ROWS>
+    <tr class="h2l-mrow">
+      <td><TMPL_VAR SM_NAME></td>
+      <td><span class="h2l-badge"><TMPL_VAR SM_COUNT></span> <span class="h2l-muted"><TMPL_VAR SM_ROOMS></span></td>
+      <td><select data-role="none" class="h2l-in" id="h2lsrc_<TMPL_VAR SM_IDX>">
+        <TMPL_LOOP SM_SOURCES><option value="<TMPL_VAR SO_V>" <TMPL_IF SO_SEL>selected</TMPL_IF>><TMPL_VAR SO_T></option></TMPL_LOOP>
+      </select></td>
+      <td><button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" onclick="h2lCopyToggle(<TMPL_VAR SM_IDX>)">Copy to...</button></td>
+    </tr>
+    <tr class="h2l-copyrow" id="h2lcr_<TMPL_VAR SM_IDX>" style="display:none;">
+      <td colspan="4" style="background:#f6f9ff;">
+        <div class="h2l-fields">
+          <label style="font-weight:bold;"><input data-role="none" class="h2l-ck" type="checkbox" name="missing" value="1" form="h2lc_<TMPL_VAR SM_IDX>"
+            onchange="h2lCopyMissing(<TMPL_VAR SM_IDX>, this.checked)">all rooms and zones where it is missing (<TMPL_VAR SM_MISSING>)</label><br>
+          <TMPL_LOOP SM_TARGETS>
+          <label<TMPL_IF CT_HAS> class="h2l-muted" title="already has this smart scene"</TMPL_IF>><input data-role="none" class="h2l-ck h2l-ct" type="checkbox" name="t" value="<TMPL_VAR CT_V>"
+            form="h2lc_<TMPL_VAR SM_IDX>" data-has="<TMPL_VAR CT_HAS>" <TMPL_IF CT_HAS>disabled</TMPL_IF>><TMPL_VAR CT_T><TMPL_IF CT_HAS> &ndash; has it</TMPL_IF></label>
+          </TMPL_LOOP>
+        </div>
+        <div class="h2l-toolbar" style="margin:8px 0 2px 0;">
+          <button data-role="none" class="h2l-btn h2l-btn-primary h2l-btn-sm" type="submit" form="h2lc_<TMPL_VAR SM_IDX>">Copy</button>
+          <button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" onclick="h2lCopyToggle(<TMPL_VAR SM_IDX>)">Cancel</button>
+        </div>
+      </td>
+    </tr>
+    </TMPL_LOOP>
+  </table>
+  <TMPL_LOOP SMART_ROWS>
+  <form method="post" action="index.cgi" data-ajax="false" id="h2lc_<TMPL_VAR SM_IDX>" onsubmit="return h2lCopySubmit(<TMPL_VAR SM_IDX>)">
+    <input type="hidden" name="action" value="copy_smart">
+    <input type="hidden" name="k" value="<TMPL_VAR SM_HEX>">
+    <input type="hidden" name="src" id="h2lcs_<TMPL_VAR SM_IDX>" value="">
+  </form>
+  </TMPL_LOOP>
+</div>
+</TMPL_IF>
 <TMPL_ELSE>
 <div class="h2l-card"><p class="h2l-muted">No scenes known yet. Add a bridge and re-read the devices on the <em>Devices</em> tab.</p></div>
 </TMPL_IF>

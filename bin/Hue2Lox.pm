@@ -19,7 +19,7 @@ use IO::Socket::INET;
 use File::Path qw(make_path);
 use Fcntl qw(:flock);
 
-our $VERSION = '0.5.0';
+our $VERSION = '0.5.1';
 our $RUNDIR  = $ENV{HUE2LOX_RUNDIR} || '/dev/shm/hue2lox';
 our $DATADIR = '';
 our $LOGGER  = sub { };
@@ -1588,6 +1588,167 @@ sub copy_by_number {
     return { ok => 1, msg => "$what: created - $res->{msg}" } if $res->{status} eq 'created';
     return { ok => 1, msg => "$what: $res->{msg}" }           if $res->{status} =~ /^(exists|skipped)$/;
     return { ok => 0, msg => "$what failed: $res->{msg}" };
+}
+
+# ------------------------------------------------------------
+# Smart scenes (e.g. "Natural light"): a smart scene is a week plan of
+# timeslots, each pointing to a scene of its own room or zone. Copying one
+# therefore copies the referenced scenes first (or reuses a scene of the
+# same name already in the target) and then creates the smart scene with
+# the same timeslots pointing to the target's scenes.
+# ------------------------------------------------------------
+
+# Name key for smart scenes; "Natural light 2" counts as "Natural light"
+sub smart_key {
+    my ($name) = @_;
+    my $k = scene_key($name);
+    $k =~ s/\s+\d+$//;
+    return $k;
+}
+
+# Every smart scene: [ { b, bname, rid, gid, gtype, group, name, key, nlights } ]
+sub smart_instances {
+    my ($cfg, $cache) = @_;
+    my @i;
+    for my $b (@{ $cfg->{bridges} }) {
+        my $bc = $cache->{bridges}{ $b->{id} };
+        next unless ref $bc eq 'HASH';
+        for my $sc (@{ $bc->{scenes} || [] }) {
+            next unless $sc->{rtype} eq 'smart_scene';
+            push @i, { b => $b->{id}, bname => $b->{name}, rid => $sc->{rid}, gid => $sc->{gid},
+                       gtype => $sc->{gtype}, group => $sc->{group}, name => $sc->{sname},
+                       key => smart_key($sc->{sname}), nlights => $sc->{nlights} // 0 };
+        }
+    }
+    return \@i;
+}
+
+sub _scene_rids_of_smart {
+    my ($ss) = @_;
+    my (@r, %seen);
+    for my $w (@{ ref $ss->{week_timeslots} eq 'ARRAY' ? $ss->{week_timeslots} : [] }) {
+        for my $t (@{ ref $w->{timeslots} eq 'ARRAY' ? $w->{timeslots} : [] }) {
+            my $rid = ref $t->{target} eq 'HASH' ? $t->{target}{rid} : undef;
+            push @r, $rid if $rid && ($t->{target}{rtype} // 'scene') eq 'scene' && !$seen{$rid}++;
+        }
+    }
+    return @r;
+}
+
+# Copies a smart scene into rooms / zones.
+#   src     => { b, rid, group } (an entry of smart_instances)
+#   targets => [ { b, owner } ]
+# Returns [ { target, status => created|exists|failed, msg, rid } ].
+sub copy_smart_scene {
+    my ($cfg, $src, $targets, %opt) = @_;
+    my $sb = find_bridge($cfg, $src->{b});
+    return [ { target => '-', status => 'failed', msg => 'source bridge is not configured' } ] unless $sb;
+    my $r = api($sb, 'GET', "/clip/v2/resource/smart_scene/$src->{rid}", undef, 10);
+    my $ss = ($r->{ok} && ref $r->{data} eq 'HASH' && ref $r->{data}{data} eq 'ARRAY') ? $r->{data}{data}[0] : undef;
+    return [ { target => '-', status => 'failed', msg => 'source smart scene not readable: ' . ($r->{error} // 'not found') } ]
+        unless ref $ss eq 'HASH';
+    my $name = ref $ss->{metadata} eq 'HASH' ? ($ss->{metadata}{name} // '') : '';
+    my $key  = smart_key($name);
+    my @srids = _scene_rids_of_smart($ss);
+    return [ { target => '-', status => 'failed', msg => "'$name' has no timeslots with scenes" } ] unless @srids;
+    my $multi = @{ $cfg->{bridges} } > 1;
+
+    # 1. which targets still need it (one fresh read per bridge)
+    my (%res_of, @todo, @out);
+    my @slot;    # index in @out for every entry of @todo
+    for my $t (@$targets) {
+        my $br = find_bridge($cfg, $t->{b});
+        unless ($br) { push @out, { target => $t->{owner}, status => 'failed', msg => 'bridge is not configured' }; next; }
+        unless ($res_of{ $br->{id} }) {
+            my ($res, $err) = fetch_resources($br);
+            unless ($res) { push @out, { target => $t->{owner}, status => 'failed', msg => "$br->{name}: $err" }; next; }
+            my (%by_id, %by_type);
+            for my $x (@$res) {
+                next unless ref $x eq 'HASH' && $x->{id};
+                $by_id{ $x->{id} } = $x;
+                push @{ $by_type{ $x->{type} // '' } }, $x;
+            }
+            $res_of{ $br->{id} } = { by_id => \%by_id, by_type => \%by_type };
+        }
+        my $R   = $res_of{ $br->{id} };
+        my $grp = $R->{by_id}{ $t->{owner} };
+        unless (ref $grp eq 'HASH' && ($grp->{type} eq 'room' || $grp->{type} eq 'zone')) {
+            push @out, { target => $t->{owner}, status => 'failed', msg => 'room or zone not found on the bridge' };
+            next;
+        }
+        my $gname = ref $grp->{metadata} eq 'HASH' ? ($grp->{metadata}{name} // $grp->{id}) : $grp->{id};
+        my $label = ($multi ? "$br->{name}: " : '') . $gname;
+        my ($dup) = grep { ref $_->{group} eq 'HASH' && ($_->{group}{rid} // '') eq $grp->{id}
+                           && smart_key(ref $_->{metadata} eq 'HASH' ? $_->{metadata}{name} : '') eq $key }
+            @{ $R->{by_type}{smart_scene} || [] };
+        if ($dup) {
+            push @out, { target => $label, status => 'exists', rid => $dup->{id},
+                         msg => "already has '" . ($dup->{metadata}{name} // $name) . "' - left unchanged" };
+            next;
+        }
+        push @out, { target => $label, status => 'pending', grp => $grp, br => $br };
+        push @todo, { b => $br->{id}, owner => $grp->{id} };
+        push @slot, $#out;
+    }
+
+    # 2. the scenes the timeslots point to, each copied once into all targets
+    my %map;    # out index -> { source scene rid -> target scene rid }
+    my %why;    # out index -> reason a scene is missing
+    if (@todo) {
+        for my $srid (@srids) {
+            my $sr = api($sb, 'GET', "/clip/v2/resource/scene/$srid", undef, 10);
+            my $sc = ($sr->{ok} && ref $sr->{data} eq 'HASH' && ref $sr->{data}{data} eq 'ARRAY') ? $sr->{data}{data}[0] : undef;
+            unless (ref $sc eq 'HASH') { $why{$_} = "scene $srid of the source not readable" for @slot; next; }
+            my $res = copy_scene($cfg, { b => $src->{b}, rid => $srid, group => $src->{group} }, \@todo, no_discover => 1);
+            for my $i (0 .. $#todo) {
+                my $o = $res->[$i] || {};
+                if (($o->{status} // '') =~ /^(?:created|exists)$/ && $o->{rid}) { $map{ $slot[$i] }{$srid} = $o->{rid}; }
+                else { $why{ $slot[$i] } //= "scene '" . ($sc->{metadata}{name} // $srid) . "': " . ($o->{msg} // 'not copied'); }
+            }
+        }
+    }
+
+    # 3. the smart scene itself
+    my $created = 0;
+    for my $i (@slot) {
+        my $o = $out[$i];
+        my ($grp, $br) = delete @$o{qw(grp br)};
+        if ($why{$i}) { @$o{qw(status msg)} = ('failed', $why{$i}); next; }
+        my @weeks;
+        for my $w (@{ $ss->{week_timeslots} || [] }) {
+            my @ts;
+            for my $t (@{ ref $w->{timeslots} eq 'ARRAY' ? $w->{timeslots} : [] }) {
+                my $rid = ref $t->{target} eq 'HASH' ? $t->{target}{rid} : undef;
+                next unless $rid && $map{$i}{$rid};
+                push @ts, { start_time => $t->{start_time}, target => { rid => $map{$i}{$rid}, rtype => 'scene' } };
+            }
+            next unless @ts;
+            my %wk = (timeslots => \@ts);
+            $wk{recurrence} = $w->{recurrence} if ref $w->{recurrence} eq 'ARRAY';
+            push @weeks, \%wk;
+        }
+        my %meta = (name => $name);
+        $meta{image} = { rid => $ss->{metadata}{image}{rid}, rtype => 'public_image' }
+            if ref $ss->{metadata}{image} eq 'HASH' && $ss->{metadata}{image}{rid};
+        my %body = (type => 'smart_scene', metadata => \%meta,
+                    group => { rid => $grp->{id}, rtype => $grp->{type} }, week_timeslots => \@weeks);
+        $body{transition_duration} = $ss->{transition_duration} + 0 if defined $ss->{transition_duration};
+        my $c = api($br, 'POST', '/clip/v2/resource/smart_scene', \%body, 15);
+        my $rid = ($c->{ok} && ref $c->{data} eq 'HASH' && ref $c->{data}{data} eq 'ARRAY') ? $c->{data}{data}[0]{rid} : undef;
+        if ($rid) {
+            $created++;
+            @$o{qw(status rid msg)} = ('created', $rid, scalar(@srids) . ' scene(s) linked, '
+                . scalar(map { @{ $_->{timeslots} } } @weeks) . ' timeslot(s)');
+        }
+        else { @$o{qw(status msg)} = ('failed', $c->{error} // 'bridge refused the smart scene'); }
+    }
+    my $from = ($multi ? "$sb->{name}: " : '') . ($src->{group} // '?');
+    for my $o (@out) {
+        _log($o->{status} eq 'failed' ? 'err' : $o->{status} eq 'exists' ? 'warn' : 'inf',
+             "Smart scene copy '$name' from $from to $o->{target}: $o->{status} - $o->{msg}");
+    }
+    discover_all($cfg) if !$opt{no_discover};
+    return \@out;
 }
 
 # ============================================================

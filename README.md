@@ -10,7 +10,7 @@ A [LoxBerry](https://wiki.loxberry.de) plugin that connects **Philips Hue bridge
 - **Tap Dial and other switches**: button events (press, repeat, short / long release) and the rotary dial (direction, steps), as event codes and pulses
 - **Flexible selection**: only what you tick is exported – by default just rooms and zones; buttons and dials report when used
 - **Scene numbers**: every scene name gets one number that means the same scene in every room, zone and bridge – `grouped_light/<uuid>/scene=<number>` from a single analog Virtual Output, plus the active scene number per room as a state
-- **Copy scenes** between rooms and zones (also across bridges): palette, colours, brightness, gradients, auto-dynamic and speed, spread over the target's lights, under the same name and number; existing scenes are never overwritten
+- **Copy scenes** between rooms and zones (also across bridges): palette, colours, brightness, gradients, auto-dynamic and speed, spread over the target's lights, under the same name and number; existing scenes are never overwritten; smart scenes such as *Natural light* are copied together with the scenes they switch between
 - Downloadable Loxone templates (Virtual UDP Input, Virtual Output) for exactly the selected resources and fields
 - Live event monitor and command tester in the web UI
 

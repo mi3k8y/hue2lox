@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 - 2026-11-29
+- Copy smart scenes (e.g. Natural light) between rooms and zones: the scenes its timeslots point to are copied first (a scene of the same name already in the target is reused), then the smart scene is created with the same timeslots, recurrence, transition and image; a smart scene of the same name is never overwritten
+- New "Smart scenes" section on the Scene numbers tab with source choice and "Copy to..."
+
 ## 0.5.0 - 2026-11-29
 - Copy scenes between rooms and zones (Hue API v2): "Copy to..." on the Scene numbers tab, with a choice of target rooms and zones on every bridge, including "all rooms and zones where it is missing"
 - The copy takes the palette (color, color_temperature, dimming, effects), the per-light looks (on, brightness, xy colour, colour temperature, gradient points and mode), auto-dynamic, speed and the scene image from the source, spreads the looks over the target's lights and adapts them to each light (gradient only on gradient lights, xy converted to colour temperature for white-ambiance lights, brightness only for white lights)

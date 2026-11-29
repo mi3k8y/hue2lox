@@ -492,6 +492,40 @@ elsif ($action eq 'copy_scene') {
         }
     }
 }
+elsif ($action eq 'copy_smart') {
+    $page = 'scenes';
+    my $cache = Hue2Lox::load_cache();
+    my $key   = hex_key(ptext('k'));
+    my @inst  = defined $key ? grep { $_->{key} eq $key } @{ Hue2Lox::smart_instances($cfg, $cache) } : ();
+    if (!@inst) {
+        push @errors, 'Unknown smart scene - re-read the devices and try again.';
+    }
+    else {
+        my $want = ptext('src');
+        my ($src) = grep { $_->{rid} eq $want } @inst;
+        ($src) = sort { $b->{nlights} <=> $a->{nlights} } @inst unless $src;
+        my $all  = Hue2Lox::scene_targets($cfg, $cache);
+        my %have = map {; "$_->{b}|$_->{gid}" => 1 } @inst;
+        my %pick = map { $_ => 1 } grep { /^[A-Za-z0-9_\-]+\|[0-9a-f-]{36}$/ } pmulti('t');
+        if (ptext('missing')) {
+            $pick{"$_->{b}|$_->{owner}"} = 1 for grep { !$have{"$_->{b}|$_->{owner}"} } @$all;
+        }
+        my @targets = grep { $pick{"$_->{b}|$_->{owner}"} } @$all;
+        if (!@targets) {
+            push @errors, 'Nothing to copy to - tick at least one room or zone.';
+        }
+        else {
+            LOGINF(Hue2Lox::bytes("Smart scene copy '$src->{name}' from $src->{group} to " . scalar(@targets) . ' target(s) requested'));
+            my $res = Hue2Lox::copy_smart_scene($cfg, $src, \@targets);
+            for my $r (@$res) {
+                my $line = "\"$src->{name}\" -> $r->{target}: $r->{msg}";
+                if    ($r->{status} eq 'created') { push @notes,  "Copied $line"; }
+                elsif ($r->{status} eq 'failed')  { push @errors, "Not copied $line"; }
+                else                              { push @warns,  "Not copied $line"; }
+            }
+        }
+    }
+}
 elsif ($action eq 'save_fields') {
     my $present = present_types(Hue2Lox::load_cache());
     my %fi = map { $_ => 1 } pmulti('fi');
@@ -758,6 +792,46 @@ if ($page eq 'scenes') {
         SCN_COUNT   => scalar @$cat,
         SCN_EXAMPLE => $example // '<uuid>',
     );
+}
+
+# ---- smart scenes (on the scene numbers page) ---------------------------------
+if ($page eq 'scenes') {
+    my $targets = Hue2Lox::scene_targets($cfg, $cache);
+    my $multi   = @{ $cfg->{bridges} } > 1;
+    my $all     = Hue2Lox::smart_instances($cfg, $cache);
+    my (%by_key, %others);
+    for my $i (@$all) {
+        push @{ $by_key{ $i->{key} } }, $i;
+        push @{ $others{"$i->{b}|$i->{gid}"} }, $i->{name};
+    }
+    my $idx = 10000;
+    my @rows;
+    for my $key (sort { lc($by_key{$a}[0]{name}) cmp lc($by_key{$b}[0]{name}) } keys %by_key) {
+        my @inst = sort { $b->{nlights} <=> $a->{nlights} || lc($a->{group} // '') cmp lc($b->{group} // '') } @{ $by_key{$key} };
+        my %have = map {; "$_->{b}|$_->{gid}" => 1 } @inst;
+        my @t = map {
+            my $k = "$_->{b}|$_->{owner}";
+            my @o = $have{$k} ? () : @{ $others{$k} || [] };
+            { CT_V => $k, CT_HAS => $have{$k} ? 1 : 0,
+              CT_T => target_text($_) . (@o ? ' - has ' . join(', ', map { "\"$_\"" } @o) : '') }
+        } @$targets;
+        push @rows, {
+            SM_IDX     => ++$idx,
+            SM_HEX     => scene_hex($key),
+            SM_NAME    => $inst[0]{name},
+            SM_COUNT   => scalar @inst,
+            SM_ROOMS   => join(', ', sort map { ($multi ? "$_->{bname}: " : '') . ($_->{group} // '?') } @inst),
+            SM_SOURCES => [ map { {
+                SO_V => $_->{rid},
+                SO_T => ($multi ? "$_->{bname}: " : '') . ($_->{group} // '?') . ' - ' . $_->{name}
+                        . ' (' . nlights_text($_->{nlights}) . ')' . ($_->{rid} eq $inst[0]{rid} ? ' - default' : ''),
+                SO_SEL => $_->{rid} eq $inst[0]{rid} ? 1 : 0,
+            } } @inst ],
+            SM_TARGETS => \@t,
+            SM_MISSING => scalar(grep { !$_->{CT_HAS} } @t),
+        };
+    }
+    $template->param(SMART_ROWS => \@rows);
 }
 
 # ---- wizard -----------------------------------------------------------------
