@@ -11,6 +11,7 @@ A [LoxBerry](https://wiki.loxberry.de) plugin that connects **Philips Hue bridge
 - **Flexible selection**: only what you tick is exported – by default just rooms and zones; buttons and dials report when used
 - **Scene numbers**: every scene name gets one number that means the same scene in every room, zone and bridge – `grouped_light/<uuid>/scene=<number>` from a single analog Virtual Output, plus the active scene number per room as a state
 - **Copy scenes** between rooms and zones (also across bridges): palette, colours, brightness, gradients, auto-dynamic and speed, spread over the target's lights, under the same name and number; existing scenes are never overwritten; smart scenes such as *Natural light* are copied together with the scenes they switch between
+- **Delete scenes** in bulk by keep list (preview first; smart scenes and the scenes they use are never touched) – handy when a bridge reports "507 Insufficient Storage"
 - Downloadable Loxone templates (Virtual UDP Input, Virtual Output) for exactly the selected resources and fields
 - Live event monitor and command tester in the web UI
 
@@ -36,6 +37,7 @@ A [LoxBerry](https://wiki.loxberry.de) plugin that connects **Philips Hue bridge
 | colour (Loxone RGB / colour temperature) | `light/<uuid>/rgb=<v>`, `light/<uuid>/ctk=2700` (Kelvin) or `ct=370` (mirek) |
 | scene by number | `grouped_light/<uuid>/scene=<v>` (`&dynamic=1&bri=60&tt=2000`) |
 | copy a scene into this room / zone | `grouped_light/<uuid>/scene_copy=<v>` |
+| bulk delete (script) | `bridge/<bridge id or all>/scene_delete_except=1,2,101-108&dry_run=1` |
 | scene / smart scene / entertainment | `scene/<uuid>/recall=1`, `smart_scene/<uuid>/on=1`, `entertainment_configuration/<uuid>/on=0` |
 
 The full list per resource is in the plugin (**Loxone templates** and **Help**). HTTP: `http://<loxberry>/plugins/hue2lox/ctrl.cgi?c=<command>`.

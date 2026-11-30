@@ -18,8 +18,10 @@ use HTTP::Request;
 use IO::Socket::INET;
 use File::Path qw(make_path);
 use Fcntl qw(:flock);
+use Time::HiRes ();
+use POSIX ();
 
-our $VERSION = '0.5.1';
+our $VERSION = '0.6.0';
 our $RUNDIR  = $ENV{HUE2LOX_RUNDIR} || '/dev/shm/hue2lox';
 our $DATADIR = '';
 our $LOGGER  = sub { };
@@ -1077,6 +1079,31 @@ sub parse_command {
     $line =~ s/^\s+|\s+$//g;
     return undef unless length $line;
     $line =~ s{^(?:hue|set)/}{}i;
+    # bridge/<bridge id|all>/scene_delete_except=1,2,3,101-108[&dry_run=1]
+    if ($line =~ m{^bridge/([A-Za-z0-9_\-]+)/(\S.*)$}i) {
+        my ($bid, $rest) = (lc $1, $2);
+        my (%kv, $spec);
+        for my $part (split /&/, $rest) {
+            my ($k, $v) = split /=/, $part, 2;
+            $k = lc($k // '');
+            $k =~ s/^\s+|\s+$//g;
+            next unless length $k;
+            if ($k eq 'scene_delete_except') {
+                $v //= '';
+                $v =~ s/\s+//g;
+                return undef unless $v =~ /^[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*$/;
+                $spec = $v;
+            }
+            elsif ($k eq 'dry_run') {
+                $kv{dry_run} = (!defined $v || $v =~ /^(?:1|true|yes|on)$/i) ? 1 : 0;
+            }
+            else { return undef; }
+        }
+        return undef unless defined $spec;
+        $kv{scene_delete_except} = $spec;
+        $kv{dry_run} //= 0;
+        return { rtype => 'bridge', rid => $bid, kv => \%kv, bridge => undef };
+    }
     my ($rtype, $rid, $rest) = $line =~ m{^([a-z_]+)/($UUID_RE)/(\S.*)$};
     return undef unless defined $rest && $CMD_TYPES{$rtype};
     my (%kv, $bridge);
@@ -1215,6 +1242,8 @@ sub build_payloads {
 sub execute {
     my ($cfg, $cmd) = @_;
     my $note = '';
+    # bridge/<id|all>/scene_delete_except=<list>[&dry_run=1]: bulk delete
+    return delete_command($cfg, $cmd) if $cmd->{rtype} eq 'bridge';
     # grouped_light/<uuid>/scene_copy=<n>: create scene number n in that room
     # or zone, copied from the source chosen for that scene
     if ($cmd->{rtype} eq 'grouped_light' && exists $cmd->{kv}{scene_copy}) {
@@ -1552,7 +1581,7 @@ sub copy_scene {
                                 . (@{ scene_looks($scene) } ? scalar(@{ scene_looks($scene) }) . ' look(s) spread over them' : 'switched on only (the source has no colours)') };
         }
         else {
-            push @out, { target => $label, status => 'failed', msg => $c->{error} // 'bridge refused the scene' };
+            push @out, { target => $label, status => 'failed', msg => storage_error($c) // $c->{error} // 'bridge refused the scene' };
         }
     }
     my $from = (@{ $cfg->{bridges} } > 1 ? "$sb->{name}: " : '') . ($src->{group} // '?');
@@ -1740,7 +1769,7 @@ sub copy_smart_scene {
             @$o{qw(status rid msg)} = ('created', $rid, scalar(@srids) . ' scene(s) linked, '
                 . scalar(map { @{ $_->{timeslots} } } @weeks) . ' timeslot(s)');
         }
-        else { @$o{qw(status msg)} = ('failed', $c->{error} // 'bridge refused the smart scene'); }
+        else { @$o{qw(status msg)} = ('failed', storage_error($c) // $c->{error} // 'bridge refused the smart scene'); }
     }
     my $from = ($multi ? "$sb->{name}: " : '') . ($src->{group} // '?');
     for my $o (@out) {
@@ -1749,6 +1778,167 @@ sub copy_smart_scene {
     }
     discover_all($cfg) if !$opt{no_discover};
     return \@out;
+}
+
+# ------------------------------------------------------------
+# Bulk delete of scenes ("keep list"): every scene whose name is not on the
+# keep list is a candidate. Scenes referenced by any smart scene are never
+# deleted, smart scenes themselves are never touched.
+# ------------------------------------------------------------
+
+# Readable text for HTTP 507 from the bridge (scene storage full)
+sub storage_error {
+    my ($r) = @_;
+    return undef unless ref $r eq 'HASH' && ($r->{code} // 0) == 507;
+    return 'bridge scene storage full - delete unused scenes (Scene numbers tab, "Delete scenes")';
+}
+
+# "1,2,3,101-108,Read" -> ({ scene key => 1 }, [ numbers without a scene ])
+sub parse_keep_spec {
+    my ($cfg, $spec) = @_;
+    my %key_of;
+    my $nums = ref $cfg->{scene_numbers} eq 'HASH' ? $cfg->{scene_numbers} : {};
+    $key_of{ $nums->{$_} + 0 } = $_ for keys %$nums;
+    my (%keep, @unknown);
+    for my $tok (split /\s*[,;\n]\s*/, $spec // '') {
+        $tok =~ s/^\s+|\s+$//g;
+        next unless length $tok;
+        if ($tok =~ /^(\d+)\s*-\s*(\d+)$/) {
+            my ($lo, $hi) = $1 <= $2 ? ($1, $2) : ($2, $1);
+            return (undef, [], "range $tok is too large") if $hi - $lo > 10000;
+            for my $n ($lo .. $hi) { $keep{ $key_of{$n} } = 1 if $key_of{$n}; }
+        }
+        elsif ($tok =~ /^\d+$/) {
+            if ($key_of{ $tok + 0 }) { $keep{ $key_of{ $tok + 0 } } = 1; }
+            else                     { push @unknown, $tok; }
+        }
+        else {
+            my $k = scene_key($tok);
+            $keep{$k} = 1 if length $k;
+        }
+    }
+    return (\%keep, \@unknown, undef);
+}
+
+# Builds the delete plan from fresh bridge data.
+#   keep   => keep list text
+#   bridge => '' / 'all' / bridge id
+#   groups => [ "bridge id|room or zone id", ... ] (empty = everywhere)
+# Returns { items => [...], stats => {...}, errors => [...], unknown => [...] }
+#      or { error => text }.
+sub delete_plan {
+    my ($cfg, %o) = @_;
+    my ($keep, $unknown, $err) = parse_keep_spec($cfg, $o{keep});
+    return { error => $err } if $err;
+    return { error => 'the keep list is empty - refusing to delete every scene' } unless %$keep;
+    my $want = lc($o{bridge} // '');
+    $want = '' if $want eq 'all';
+    my @bridges = grep { !length $want || lc($_->{id}) eq $want } @{ $cfg->{bridges} };
+    return { error => "unknown bridge '$o{bridge}'" } unless @bridges;
+    my %gsel = map { $_ => 1 } @{ $o{groups} || [] };
+    my (@items, @errors);
+    my %st = (scanned => 0, kept => 0, protected => 0, outside => 0);
+    for my $b (@bridges) {
+        my ($res, $e) = fetch_resources($b);
+        unless ($res) { push @errors, "$b->{name}: $e"; next; }
+        my %by_id = map { $_->{id} => $_ } grep { ref $_ eq 'HASH' && $_->{id} } @$res;
+        my %prot;
+        for my $ss (grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'smart_scene' } @$res) {
+            $prot{$_} = 1 for _scene_rids_of_smart($ss);
+        }
+        for my $s (grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'scene' } @$res) {
+            $st{scanned}++;
+            my $name = ref $s->{metadata} eq 'HASH' ? ($s->{metadata}{name} // '') : '';
+            my $key  = scene_key($name);
+            my $gid  = ref $s->{group} eq 'HASH' ? ($s->{group}{rid} // '') : '';
+            if (%gsel && !$gsel{"$b->{id}|$gid"}) { $st{outside}++;   next; }
+            if ($keep->{$key})                     { $st{kept}++;      next; }
+            if ($prot{ $s->{id} })                 { $st{protected}++; next; }
+            my $g = $by_id{$gid};
+            push @items, {
+                b => $b->{id}, bname => $b->{name}, rid => $s->{id}, name => $name, key => $key,
+                no => ($cfg->{scene_numbers}{$key} // 0) + 0, gid => $gid,
+                group => (ref $g eq 'HASH' && ref $g->{metadata} eq 'HASH' ? $g->{metadata}{name} : undef) // $gid,
+                gtype => ref $g eq 'HASH' ? ($g->{type} // '') : '',
+            };
+        }
+    }
+    @items = sort { $a->{bname} cmp $b->{bname} || ($a->{no} || 1e9) <=> ($b->{no} || 1e9)
+                    || lc $a->{name} cmp lc $b->{name} || lc $a->{group} cmp lc $b->{group} } @items;
+    return { items => \@items, stats => \%st, errors => \@errors, unknown => $unknown, keep => [ sort keys %$keep ] };
+}
+
+# Deletes the scenes of a plan, one request at a time with a pause in
+# between (the bridge rate-limits). Returns { deleted, failed => [...] }.
+sub delete_scenes {
+    my ($cfg, $items, %opt) = @_;
+    my $pause = $opt{pause} // 0.3;
+    my %br = map { $_->{id} => $_ } @{ $cfg->{bridges} };
+    my ($done, @failed) = (0);
+    _log('inf', 'Scene delete: ' . scalar(@$items) . ' scene(s) to delete');
+    for my $i (0 .. $#$items) {
+        my $it = $items->[$i];
+        my $b  = $br{ $it->{b} };
+        my $what = "'$it->{name}'" . ($it->{no} ? " (#$it->{no})" : '') . " in $it->{group} on $it->{bname}";
+        my $r = $b ? api($b, 'DELETE', "/clip/v2/resource/scene/$it->{rid}", undef, 10)
+                   : { ok => 0, error => 'bridge is not configured' };
+        if ($r->{ok} || ($r->{code} // 0) == 404) {
+            $done++;
+            _log('deb', "Scene delete: $what - deleted" . ($r->{ok} ? '' : ' (was already gone)'));
+        }
+        else {
+            push @failed, { %$it, msg => $r->{error} // 'failed' };
+            _log('err', "Scene delete: $what - failed: " . ($r->{error} // 'failed'));
+        }
+        Time::HiRes::sleep($pause) if $pause > 0 && $i < $#$items;
+    }
+    _log(@failed ? 'warn' : 'inf', "Scene delete finished: $done deleted, " . scalar(@failed) . ' failed');
+    discover_all($cfg) unless $opt{no_discover};
+    return { deleted => $done, failed => \@failed };
+}
+
+# Runs $code in a detached grandchild (so the daemon or a CGI request does
+# not wait for it and no zombie is left behind).
+sub _background {
+    my ($code) = @_;
+    my $pid = fork;
+    return 0 unless defined $pid;
+    if ($pid) { waitpid($pid, 0); return 1; }
+    POSIX::setsid();
+    my $pid2 = fork;
+    POSIX::_exit(0) if !defined $pid2 || $pid2;
+    open STDIN,  '<', '/dev/null';
+    open STDOUT, '>', '/dev/null';
+    open STDERR, '>', '/dev/null';
+    eval { $code->(); 1 } or _log('err', "Background job failed: $@");
+    POSIX::_exit(0);
+}
+
+# bridge/<id|all>/scene_delete_except=<list>[&dry_run=1]
+sub delete_command {
+    my ($cfg, $cmd) = @_;
+    my $fresh = eval { load_config() };
+    $cfg = $fresh if ref $fresh eq 'HASH' && ref $fresh->{bridges} eq 'ARRAY';
+    my $spec = $cmd->{kv}{scene_delete_except};
+    my $plan = delete_plan($cfg, keep => $spec, bridge => $cmd->{rid});
+    return { ok => 0, msg => $plan->{error} } if $plan->{error};
+    my $n    = scalar @{ $plan->{items} };
+    my $st   = $plan->{stats};
+    my $info = "keep $spec: $n to delete, $st->{kept} kept, $st->{protected} used by smart scenes"
+             . (@{ $plan->{unknown} } ? ', unknown numbers ' . join(',', @{ $plan->{unknown} }) : '')
+             . (@{ $plan->{errors} } ? ', errors: ' . join('; ', @{ $plan->{errors} }) : '');
+    if ($cmd->{kv}{dry_run}) {
+        _log('inf', "Scene delete (dry run) $info");
+        _log('inf', "Scene delete (dry run): would delete '$_->{name}'" . ($_->{no} ? " (#$_->{no})" : '')
+                    . " in $_->{group} on $_->{bname}") for @{ $plan->{items} };
+        return { ok => 1, msg => "dry run - $info (list in the log)" };
+    }
+    return { ok => 0, msg => "not deleting - $info" } if @{ $plan->{errors} };
+    return { ok => 1, msg => "nothing to delete - $info" } unless $n;
+    _log('inf', "Scene delete requested by command: $info");
+    my $items = $plan->{items};
+    return { ok => 0, msg => 'could not start the delete job' } unless _background(sub { delete_scenes($cfg, $items) });
+    return { ok => 1, msg => "deleting $n scene(s) in the background - $info" };
 }
 
 # ============================================================

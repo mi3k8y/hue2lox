@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-11-30
+- Bulk delete of scenes ("Delete scenes" on the Scene numbers tab): keep list of numbers, ranges and names (e.g. `1,2,3,4,5,6,101-108`), every other scene is a candidate; optionally one bridge only and selected rooms and zones only
+- Smart scenes and every scene a smart scene switches to are never deleted
+- "Preview" lists scene, rooms and zones, bridge and count without deleting anything; "Delete" appears only after the preview, asks for confirmation and deletes exactly the previewed scenes (refused if the scenes changed in between)
+- Deletes via CLIP v2 `DELETE /clip/v2/resource/scene/<id>` with a 0.3 s pause between requests; every failure goes to the log and the summary
+- Scenes are re-read afterwards; numbers of the kept scenes never change
+- New command for scripts (UDP command port or `ctrl.cgi?c=`): `bridge/<bridge id|all>/scene_delete_except=<list>[&dry_run=1]`; runs in the background, `dry_run=1` only logs what would be deleted
+- HTTP 507 from the bridge when creating or copying a scene is now logged as "bridge scene storage full - delete unused scenes"
+- Bridge ids are shown in the bridge choice of the delete section
+
 ## 0.5.1 - 2026-11-29
 - Copy smart scenes (e.g. Natural light) between rooms and zones: the scenes its timeslots point to are copied first (a scene of the same name already in the target is reused), then the smart scene is created with the same timeslots, recurrence, transition and image; a smart scene of the same name is never overwritten
 - New "Smart scenes" section on the Scene numbers tab with source choice and "Copy to..."

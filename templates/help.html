@@ -28,6 +28,16 @@ A watchdog (cron, every minute) restarts the daemon if it is not running.</p>
 (palette, colours, brightness, gradient points, auto-dynamic and speed, spread over the target's lights). The copy has the same name and so the same number.
 Existing scenes of that name are never overwritten. From Loxone: <code>grouped_light/&lt;uuid&gt;/scene_copy=&lt;n&gt;</code>.</p>
 
+<h3>Deleting scenes</h3>
+<p>A Hue bridge holds about 200 scenes; when it is full, creating or copying a scene fails with <code>507 Insufficient Storage</code>
+(the log then says <em>bridge scene storage full</em>). On the <em>Scene numbers</em> tab, <em>Delete scenes</em> takes a keep list -
+numbers, ranges and names such as <code>1,2,3,4,5,6,101-108</code> - and deletes every other scene, optionally only on one bridge or in chosen
+rooms and zones. Smart scenes and every scene a smart scene switches to are never deleted. <em>Preview</em> lists what would go;
+<em>Delete</em> appears only after it and deletes exactly the previewed scenes, one request every 0.3 s. Afterwards the scenes are
+re-read; the numbers of the kept scenes do not change.
+From a script: <code>bridge/&lt;bridge id&gt;/scene_delete_except=1,2,3&amp;dry_run=1</code> (UDP command port or
+<code>ctrl.cgi?c=</code>); <code>bridge/all/...</code> covers every bridge, <code>dry_run=1</code> only writes the list to the log.</p>
+
 <h3>Tap Dial Switch</h3>
 <p>Appears as four buttons and one dial. Buttons deliver a pulse per event (<code>short_release</code>, <code>long_press</code>, ...)
 and an event code. The dial delivers signed steps, a pulse per direction (<code>cw</code> / <code>ccw</code>) and a virtual

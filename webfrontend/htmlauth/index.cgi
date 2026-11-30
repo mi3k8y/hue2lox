@@ -39,6 +39,7 @@ $page = 'bridges' unless $page =~ /^(?:bridges|devices|scenes|wizard|logs)$/;
 
 my $cfg = Hue2Lox::load_config();
 my (@notes, @warns, @errors);
+my (%del_in, $del_plan);
 
 # Text parameter: trimmed and decoded to characters
 sub ptext {
@@ -84,6 +85,13 @@ sub hex_key {
 }
 
 sub nlights_text { my ($n) = @_; $n //= 0; return $n == 1 ? '1 light' : "$n lights"; }
+
+# Fingerprint of a delete plan: the preview and the delete must match
+sub plan_sig {
+    my ($plan) = @_;
+    require Digest::MD5;
+    return Digest::MD5::md5_hex(join ',', sort map { $_->{rid} } @{ $plan->{items} || [] });
+}
 
 # Source the plugin would pick on its own (most lights), ignoring the user's choice
 sub default_source {
@@ -492,6 +500,41 @@ elsif ($action eq 'copy_scene') {
         }
     }
 }
+elsif ($action eq 'delete_preview' || $action eq 'delete_scenes') {
+    $page   = 'scenes';
+    %del_in = (keep   => ptext('keep'),
+               bridge => (ptext('bridge') =~ /^([A-Za-z0-9_\-]+)$/ ? $1 : 'all'),
+               groups => [ grep { /^[A-Za-z0-9_\-]+\|[0-9a-f-]{36}$/ } pmulti('g') ]);
+    my $plan = Hue2Lox::delete_plan($cfg, %del_in);
+    if ($plan->{error}) {
+        push @errors, $plan->{error};
+    }
+    else {
+        push @errors, "Bridge not readable: $_" for @{ $plan->{errors} };
+        push @warns, 'No scene has number ' . join(', ', @{ $plan->{unknown} }) . ' - ignored.' if @{ $plan->{unknown} };
+        my $n = scalar @{ $plan->{items} };
+        if ($action eq 'delete_preview') {
+            $del_plan = $plan;
+        }
+        elsif (@{ $plan->{errors} }) {
+            push @errors, 'Nothing deleted: not every bridge could be read.';
+            $del_plan = $plan;
+        }
+        elsif (ptext('sig') ne plan_sig($plan)) {
+            push @errors, "Nothing deleted: the scenes to delete are not the ones of the preview (now $n) - check the new preview.";
+            $del_plan = $plan;
+        }
+        elsif (!$n) {
+            push @notes, 'Nothing to delete.';
+        }
+        else {
+            LOGINF(Hue2Lox::bytes("Scene delete from the web UI: keep '$del_in{keep}', bridge $del_in{bridge}, $n scene(s)"));
+            my $r = Hue2Lox::delete_scenes($cfg, $plan->{items});
+            push @notes, "Deleted $r->{deleted} of $n scene(s). Scene numbers of the kept scenes are unchanged.";
+            push @errors, "Not deleted: \"$_->{name}\" in $_->{group} on $_->{bname}: $_->{msg}" for @{ $r->{failed} };
+        }
+    }
+}
 elsif ($action eq 'copy_smart') {
     $page = 'scenes';
     my $cache = Hue2Lox::load_cache();
@@ -832,6 +875,45 @@ if ($page eq 'scenes') {
         };
     }
     $template->param(SMART_ROWS => \@rows);
+}
+
+# ---- bulk delete (on the scene numbers page) ----------------------------------
+if ($page eq 'scenes') {
+    my $multi = @{ $cfg->{bridges} } > 1;
+    my $bsel  = $del_in{bridge} // 'all';
+    my %gsel  = map { $_ => 1 } @{ $del_in{groups} || [] };
+    my @rows;
+    if ($del_plan) {
+        my (%agg, @order);
+        for my $it (@{ $del_plan->{items} }) {
+            my $k = "$it->{b}|$it->{key}";
+            unless ($agg{$k}) { $agg{$k} = { %$it, groups => [] }; push @order, $k; }
+            push @{ $agg{$k}{groups} }, $it->{group};
+        }
+        @rows = map { {
+            DR_NAME   => $agg{$_}{name},
+            DR_NO     => $agg{$_}{no} || '-',
+            DR_GROUPS => join(', ', sort { lc $a cmp lc $b } @{ $agg{$_}{groups} }),
+            DR_BRIDGE => $agg{$_}{bname},
+            DR_COUNT  => scalar @{ $agg{$_}{groups} },
+        } } @order;
+    }
+    $template->param(
+        DEL_KEEP    => $del_in{keep} // '',
+        DEL_BRIDGES => [ { V => 'all', T => 'all bridges', SEL => $bsel eq 'all' ? 1 : 0 },
+                         map { { V => $_->{id}, T => "$_->{name} (id $_->{id})", SEL => $bsel eq $_->{id} ? 1 : 0 } } @{ $cfg->{bridges} } ],
+        DEL_GROUPS  => [ map { { V => "$_->{b}|$_->{owner}", T => target_text($_), SEL => $gsel{"$_->{b}|$_->{owner}"} ? 1 : 0 } }
+                         @{ Hue2Lox::scene_targets($cfg, $cache) } ],
+        DEL_PREVIEW => $del_plan ? 1 : 0,
+        DEL_ROWS    => \@rows,
+        DEL_TOTAL   => $del_plan ? scalar @{ $del_plan->{items} } : 0,
+        DEL_KEPT    => $del_plan ? $del_plan->{stats}{kept} : 0,
+        DEL_PROT    => $del_plan ? $del_plan->{stats}{protected} : 0,
+        DEL_OUTSIDE => $del_plan ? $del_plan->{stats}{outside} : 0,
+        DEL_SCANNED => $del_plan ? $del_plan->{stats}{scanned} : 0,
+        DEL_SIG     => $del_plan ? plan_sig($del_plan) : '',
+        DEL_CANDEL  => ($del_plan && @{ $del_plan->{items} } && !@{ $del_plan->{errors} }) ? 1 : 0,
+    );
 }
 
 # ---- wizard -----------------------------------------------------------------
