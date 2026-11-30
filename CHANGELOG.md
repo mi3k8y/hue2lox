@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 - 2026-12-01
+- Fixed: bulk delete now also keeps every scene assigned to a switch (Tap Dial, dimmer switch) or an automation in the Hue app - any scene referenced by a `behavior_instance` configuration and any scene recalled by a v1 rule of older switches. 0.6.0 protected only the scenes used by smart scenes.
+- Preview, dry run and log show separately how many scenes are kept because of smart scenes and because of switches or automations
+
 ## 0.6.0 - 2026-11-30
 - Bulk delete of scenes ("Delete scenes" on the Scene numbers tab): keep list of numbers, ranges and names (e.g. `1,2,3,4,5,6,101-108`), every other scene is a candidate; optionally one bridge only and selected rooms and zones only
 - Smart scenes and every scene a smart scene switches to are never deleted

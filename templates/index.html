@@ -626,7 +626,7 @@ function h2lCopySubmit(i) {
   <h3 style="margin-top:0;">Delete scenes</h3>
   <p class="h2l-hint">A Hue bridge holds about 200 scenes; when it is full, creating a scene fails with
     "507 Insufficient Storage". Enter the scenes to <b>keep</b> - numbers, ranges or names, e.g. <code>1,2,3,4,5,6,101-108</code> -
-    every other scene is a candidate. Smart scenes and every scene a smart scene switches to are never deleted.
+    every other scene is a candidate. Smart scenes, every scene a smart scene switches to and every scene assigned to a switch (Tap Dial, dimmer) or an automation in the Hue app are never deleted.
     <b>Preview</b> deletes nothing; <b>Delete</b> appears after the preview. The numbers of the kept scenes do not change.</p>
   <form method="post" action="index.cgi#h2ldel" data-ajax="false">
     <table class="h2l-form">
@@ -647,7 +647,7 @@ function h2lCopySubmit(i) {
   </form>
   <TMPL_IF DEL_PREVIEW>
   <p style="margin:12px 0 6px 0;"><b><TMPL_VAR DEL_TOTAL></b> scene(s) would be deleted &middot; <TMPL_VAR DEL_KEPT> kept (keep list)
-    &middot; <TMPL_VAR DEL_PROT> kept (used by a smart scene)<TMPL_IF DEL_OUTSIDE> &middot; <TMPL_VAR DEL_OUTSIDE> in other rooms / zones</TMPL_IF>
+    &middot; <TMPL_VAR DEL_PROT> kept (used by a smart scene) &middot; <TMPL_VAR DEL_BTN> kept (assigned to a switch or automation)<TMPL_IF DEL_OUTSIDE> &middot; <TMPL_VAR DEL_OUTSIDE> in other rooms / zones</TMPL_IF>
     &middot; <TMPL_VAR DEL_SCANNED> scanned. Nothing has been deleted yet.</p>
   <TMPL_IF DEL_ROWS>
   <table class="h2l-table">

@@ -32,7 +32,7 @@ Existing scenes of that name are never overwritten. From Loxone: <code>grouped_l
 <p>A Hue bridge holds about 200 scenes; when it is full, creating or copying a scene fails with <code>507 Insufficient Storage</code>
 (the log then says <em>bridge scene storage full</em>). On the <em>Scene numbers</em> tab, <em>Delete scenes</em> takes a keep list -
 numbers, ranges and names such as <code>1,2,3,4,5,6,101-108</code> - and deletes every other scene, optionally only on one bridge or in chosen
-rooms and zones. Smart scenes and every scene a smart scene switches to are never deleted. <em>Preview</em> lists what would go;
+rooms and zones. Smart scenes, every scene a smart scene switches to and every scene assigned to a switch (Tap Dial, dimmer switch) or an automation in the Hue app are never deleted. <em>Preview</em> lists what would go;
 <em>Delete</em> appears only after it and deletes exactly the previewed scenes, one request every 0.3 s. Afterwards the scenes are
 re-read; the numbers of the kept scenes do not change.
 From a script: <code>bridge/&lt;bridge id&gt;/scene_delete_except=1,2,3&amp;dry_run=1</code> (UDP command port or

@@ -21,7 +21,7 @@ use Fcntl qw(:flock);
 use Time::HiRes ();
 use POSIX ();
 
-our $VERSION = '0.6.0';
+our $VERSION = '0.6.1';
 our $RUNDIR  = $ENV{HUE2LOX_RUNDIR} || '/dev/shm/hue2lox';
 our $DATADIR = '';
 our $LOGGER  = sub { };
@@ -1782,8 +1782,9 @@ sub copy_smart_scene {
 
 # ------------------------------------------------------------
 # Bulk delete of scenes ("keep list"): every scene whose name is not on the
-# keep list is a candidate. Scenes referenced by any smart scene are never
-# deleted, smart scenes themselves are never touched.
+# keep list is a candidate. Scenes referenced by a smart scene, a switch
+# (Tap Dial, dimmer) or an automation are never deleted, smart scenes
+# themselves are never touched.
 # ------------------------------------------------------------
 
 # Readable text for HTTP 507 from the bridge (scene storage full)
@@ -1820,6 +1821,43 @@ sub parse_keep_spec {
     return (\%keep, \@unknown, undef);
 }
 
+# Scenes something on the bridge still points to: smart scenes (timeslots),
+# switches and automations configured in the Hue app (behavior_instance,
+# any {rid, rtype: scene} in their configuration) and v1 rules of older
+# switches (body {scene: <v1 id>}). Returns { scene id => 'smart'|'button' }.
+sub scene_refs {
+    my ($b, $res) = @_;
+    my %ref;
+    for my $ss (grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'smart_scene' } @$res) {
+        $ref{$_} //= 'smart' for _scene_rids_of_smart($ss);
+    }
+    my $walk;
+    $walk = sub {
+        my ($x) = @_;
+        if (ref $x eq 'HASH') {
+            $ref{ $x->{rid} } //= 'button' if ($x->{rtype} // '') eq 'scene' && $x->{rid};
+            $walk->($_) for values %$x;
+        }
+        elsif (ref $x eq 'ARRAY') { $walk->($_) for @$x; }
+    };
+    $walk->($_->{configuration}) for grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'behavior_instance' } @$res;
+    undef $walk;
+    my %by_v1 = map { ($_->{id_v1} // '') => $_->{id} } grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'scene' } @$res;
+    if (length($b->{app_key} // '')) {
+        my $r = api($b, 'GET', "/api/$b->{app_key}/rules", undef, 10);
+        if (ref $r->{data} eq 'HASH') {
+            for my $ru (grep { ref $_ eq 'HASH' } values %{ $r->{data} }) {
+                for my $a (@{ ref $ru->{actions} eq 'ARRAY' ? $ru->{actions} : [] }) {
+                    my $v1 = ref $a->{body} eq 'HASH' ? $a->{body}{scene} : undef;
+                    my $id = defined $v1 ? $by_v1{"/scenes/$v1"} : undef;
+                    $ref{$id} //= 'button' if $id;
+                }
+            }
+        }
+    }
+    return \%ref;
+}
+
 # Builds the delete plan from fresh bridge data.
 #   keep   => keep list text
 #   bridge => '' / 'all' / bridge id
@@ -1837,15 +1875,12 @@ sub delete_plan {
     return { error => "unknown bridge '$o{bridge}'" } unless @bridges;
     my %gsel = map { $_ => 1 } @{ $o{groups} || [] };
     my (@items, @errors);
-    my %st = (scanned => 0, kept => 0, protected => 0, outside => 0);
+    my %st = (scanned => 0, kept => 0, protected => 0, outside => 0, used_smart => 0, used_button => 0);
     for my $b (@bridges) {
         my ($res, $e) = fetch_resources($b);
         unless ($res) { push @errors, "$b->{name}: $e"; next; }
         my %by_id = map { $_->{id} => $_ } grep { ref $_ eq 'HASH' && $_->{id} } @$res;
-        my %prot;
-        for my $ss (grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'smart_scene' } @$res) {
-            $prot{$_} = 1 for _scene_rids_of_smart($ss);
-        }
+        my %prot = %{ scene_refs($b, $res) };
         for my $s (grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'scene' } @$res) {
             $st{scanned}++;
             my $name = ref $s->{metadata} eq 'HASH' ? ($s->{metadata}{name} // '') : '';
@@ -1853,7 +1888,7 @@ sub delete_plan {
             my $gid  = ref $s->{group} eq 'HASH' ? ($s->{group}{rid} // '') : '';
             if (%gsel && !$gsel{"$b->{id}|$gid"}) { $st{outside}++;   next; }
             if ($keep->{$key})                     { $st{kept}++;      next; }
-            if ($prot{ $s->{id} })                 { $st{protected}++; next; }
+            if ($prot{ $s->{id} })                 { $st{protected}++; $st{ 'used_' . $prot{ $s->{id} } }++; next; }
             my $g = $by_id{$gid};
             push @items, {
                 b => $b->{id}, bname => $b->{name}, rid => $s->{id}, name => $name, key => $key,
@@ -1924,7 +1959,7 @@ sub delete_command {
     return { ok => 0, msg => $plan->{error} } if $plan->{error};
     my $n    = scalar @{ $plan->{items} };
     my $st   = $plan->{stats};
-    my $info = "keep $spec: $n to delete, $st->{kept} kept, $st->{protected} used by smart scenes"
+    my $info = "keep $spec: $n to delete, $st->{kept} kept, $st->{used_smart} used by smart scenes, $st->{used_button} used by switches/automations"
              . (@{ $plan->{unknown} } ? ', unknown numbers ' . join(',', @{ $plan->{unknown} }) : '')
              . (@{ $plan->{errors} } ? ', errors: ' . join('; ', @{ $plan->{errors} }) : '');
     if ($cmd->{kv}{dry_run}) {
