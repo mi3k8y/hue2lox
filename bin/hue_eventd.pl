@@ -211,7 +211,7 @@ sub handle_commands {
     # Keys that start something, as opposed to keys that set a level.
     # (Declared here, not at file level: the main loop above never returns,
     # so a file-level initialisation below it would never run.)
-    my %TRIGGER = (scene => 1, scene_copy => 1, recall => 1, dynamic => 1, alert => 1);
+    my %TRIGGER = (scene => 1, scene_copy => 1, smart_scene => 1, recall => 1, dynamic => 1, alert => 1);
     # Drain everything that is queued and merge per resource: when a slider
     # floods us, only the latest value of each key reaches the bridge.
     while (@order < 200) {
@@ -465,6 +465,13 @@ sub snapshot {
     my %rooms = map { $_->{g} => 1 } grep { ($_->{b} // '') eq $st->{b}{id} } values %$info;
     push @lines, scene_line($st, $_) for sort keys %rooms;
 
+    # Active smart scene of every room and zone of this bridge
+    $st->{smart_active} = {};
+    smart_track($st, $_) for @$res;
+    my $sinfo = Hue2Lox::smart_info();
+    my %srooms = map { $_->{g} => 1 } grep { ($_->{b} // '') eq $st->{b}{id} } values %$sinfo;
+    push @lines, smart_line($st, $_) for sort keys %srooms;
+
     transmit($st, \@lines);
     my $selected = grep { ref $_ eq 'HASH' && Hue2Lox::category($_->{type})
             && Hue2Lox::is_exposed($cfg, $_->{type}, $_->{id}) } @$res;
@@ -492,7 +499,7 @@ sub handle_event {
     my ($st, $json) = @_;
     my $containers = eval { decode_json($json) };
     return unless ref $containers eq 'ARRAY';
-    my (@lines, %rooms, %armed);
+    my (@lines, %rooms, %srooms, %armed);
     for my $c (@$containers) {
         next unless ref $c eq 'HASH';
         my $type = $c->{type} // '';
@@ -507,6 +514,8 @@ sub handle_event {
             push @lines, state_lines($st, $r);
             my $room = scene_track($st, $r);
             $rooms{$room} = 1 if defined $room;
+            my $sroom = smart_track($st, $r);
+            $srooms{$sroom} = 1 if defined $sroom;
 
             # Button presses and dial rotations
             my ($ev, $arm) = event_lines($st, $r);
@@ -531,6 +540,7 @@ sub handle_event {
         }
     }
     push @lines, scene_line($st, $_) for sort keys %rooms;
+    push @lines, smart_line($st, $_) for sort keys %srooms;
     transmit($st, coalesce(\@lines));
     return;
 }
@@ -595,6 +605,35 @@ sub scene_line {
     return () if defined $st->{last}{$topic} && $st->{last}{$topic} eq $n;
     $st->{last}{$topic} = $n;
     return Hue2Lox::field_in($cfg, 'grouped_light', 'scene') ? ("$topic=$n") : ();
+}
+
+# Same for smart scenes (resource field "state": active / inactive)
+sub smart_track {
+    my ($st, $r) = @_;
+    return undef unless ref $r eq 'HASH' && ($r->{type} // '') eq 'smart_scene';
+    return undef unless defined $r->{state} && !ref $r->{state};
+    my $info = Hue2Lox::smart_info()->{ $r->{id} // '' } or return undef;
+    my $room = $info->{g};
+    my $act  = $st->{smart_active}{$room} ||= {};
+    if ($r->{state} eq 'active') { $act->{ $r->{id} } = ++$st->{scene_seq}; }
+    else                         { delete $act->{ $r->{id} }; }
+    return $room;
+}
+
+# "hue/grouped_light/<id>/smart_scene=<name|0>" and ".../smart_scene_no=<n>"
+# when the active smart scene of a room changed
+sub smart_line {
+    my ($st, $room) = @_;
+    return () unless Hue2Lox::is_exposed($cfg, 'grouped_light', $room);
+    return () unless Hue2Lox::field_in($cfg, 'grouped_light', 'smart_scene_no');
+    my $act = $st->{smart_active}{$room} || {};
+    my ($cur) = sort { $act->{$b} <=> $act->{$a} } keys %$act;
+    my $info = defined $cur ? Hue2Lox::smart_info()->{$cur} : undef;
+    my ($n, $name) = $info ? ($info->{n}, $info->{name}) : (0, '0');
+    my $topic = "hue/grouped_light/$room/smart_scene_no";
+    return () if defined $st->{last}{$topic} && $st->{last}{$topic} eq $n;
+    $st->{last}{$topic} = $n;
+    return ("hue/grouped_light/$room/smart_scene=$name", "$topic=$n");
 }
 
 # Button presses and dial rotations. These are events, not states: every one

@@ -18,10 +18,11 @@ use HTTP::Request;
 use IO::Socket::INET;
 use File::Path qw(make_path);
 use Fcntl qw(:flock);
+use Encode ();
 use Time::HiRes ();
 use POSIX ();
 
-our $VERSION = '0.6.1';
+our $VERSION = '0.7.0';
 our $RUNDIR  = $ENV{HUE2LOX_RUNDIR} || '/dev/shm/hue2lox';
 our $DATADIR = '';
 our $LOGGER  = sub { };
@@ -111,7 +112,8 @@ our %INPUTS = (
         [ on    => 'on',           'a' ],
         [ bri   => 'brightness',   'a' ],
         [ level => 'level',        'a' ],
-        [ scene => 'scene number', 'a' ],
+        [ scene          => 'scene number',       'a' ],
+        [ smart_scene_no => 'smart scene number', 'a' ],
     ],
     scene                       => [ [ active => 'active', 'a' ] ],
     smart_scene                 => [ [ active => 'active', 'a' ] ],
@@ -168,6 +170,7 @@ $OUTPUTS{grouped_light} = [
     @{ $OUTPUTS{light} },
     [ scene      => 'scene number',      'scene=<v>',      '', 1 ],
     [ scene_copy => 'copy scene number', 'scene_copy=<v>', '', 1 ],
+    [ smart_scene => 'smart scene number', 'smart_scene=<v>', '', 1 ],
 ];
 
 # Resource types that share the field settings of another type
@@ -788,7 +791,7 @@ sub build_model {
 }
 
 # Bumped whenever the cache gains fields that older versions did not write
-our $CACHE_VERSION = 3;
+our $CACHE_VERSION = 4;
 
 # False when there is no cache or it was written by an older plugin version:
 # the caller should then run a discovery.
@@ -800,7 +803,7 @@ sub cache_current {
 sub load_cache {
     my $c = read_json(cache_file());
     $c = {} unless ref $c eq 'HASH';
-    for my $k (qw(bridges index scene_info scene_by_no scene_names)) {
+    for my $k (qw(bridges index scene_info scene_by_no scene_names smart_info smart_by_no smart_names)) {
         $c->{$k} = {} unless ref $c->{$k} eq 'HASH';
     }
     return $c;
@@ -824,6 +827,7 @@ sub load_index { return cached()->{index}; }
 
 # scene rid -> { g => grouped_light rid of its room/zone, n => number, b => bridge id }
 sub scene_info { return cached()->{scene_info}; }
+sub smart_info { return cached()->{smart_info} || {}; }
 
 # ============================================================
 # SCENE NUMBERS
@@ -867,7 +871,29 @@ sub apply_scene_numbers {
         $used{$next}  = 1;
         $changed      = 1;
     }
-    my (%info, %by_no);
+    # Smart scenes get numbers of their own, by name ("Natural light 2"
+    # counts as "Natural light"), in the same way
+    $cfg->{smart_numbers} = {} unless ref $cfg->{smart_numbers} eq 'HASH';
+    my $snums = $cfg->{smart_numbers};
+    my (%scount, %sdisplay);
+    for my $bc (values %{ $cache->{bridges} }) {
+        for my $s (@{ $bc->{scenes} || [] }) {
+            next unless $s->{rtype} eq 'smart_scene';
+            my $key = smart_key($s->{sname});
+            next unless length $key;
+            $scount{$key}++;
+            $sdisplay{$key} //= $s->{sname};
+        }
+    }
+    my %sused = map { $_ => 1 } values %$snums;
+    my $snext = 1;
+    for my $key (sort { $scount{$b} <=> $scount{$a} || $a cmp $b } grep { !$snums->{$_} } keys %scount) {
+        $snext++ while $sused{$snext};
+        $snums->{$key} = $snext;
+        $sused{$snext} = 1;
+        $changed       = 1;
+    }
+    my (%info, %by_no, %sinfo, %sby_no);
     for my $bid (sort keys %{ $cache->{bridges} }) {
         my $bc = $cache->{bridges}{$bid};
         my %gl = map { $_->{owner} => $_->{rid} }
@@ -883,13 +909,30 @@ sub apply_scene_numbers {
             $by_no{$gl}{ $n + 0 } //= $s->{rid};
             $has{$gl} = 1;
         }
+        my %has_smart;
+        for my $s (sort { $a->{rid} cmp $b->{rid} } @{ $bc->{scenes} || [] }) {
+            next unless $s->{rtype} eq 'smart_scene';
+            my $key = smart_key($s->{sname});
+            my $n   = $snums->{$key} or next;
+            $s->{no} = $n + 0;
+            my $gl = $gl{ $s->{gid} // '' } or next;
+            $s->{gl} = $gl;
+            $sinfo{ $s->{rid} } = { g => $gl, n => $n + 0, b => $bid, name => $s->{sname}, key => $key };
+            $sby_no{$gl}{ $n + 0 } //= $s->{rid};
+            $has_smart{$gl} = 1;
+        }
         for my $g (@{ $bc->{groups} || [] }) {
-            $g->{has_scenes} = $has{ $g->{rid} } ? 1 : 0 if $g->{rtype} eq 'grouped_light';
+            next unless $g->{rtype} eq 'grouped_light';
+            $g->{has_scenes} = $has{ $g->{rid} } ? 1 : 0;
+            $g->{has_smart}  = $has_smart{ $g->{rid} } ? 1 : 0;
         }
     }
     $cache->{scene_info}  = \%info;
     $cache->{scene_by_no} = \%by_no;
     $cache->{scene_names} = \%display;
+    $cache->{smart_info}  = \%sinfo;
+    $cache->{smart_by_no} = \%sby_no;
+    $cache->{smart_names} = \%sdisplay;
     return $changed;
 }
 
@@ -1003,7 +1046,7 @@ sub udp_send {
     monitor(TX => $lines) unless $no_monitor;
     return 0 unless $sock;
     my ($buf, $n) = ('', 0);
-    for my $l (@$lines) {
+    for my $l (map { bytes($_) } @$lines) {
         if (length($buf) && length($buf) + length($l) + 1 > 500) {
             $sock->send($buf);
             $n++;
@@ -1107,6 +1150,19 @@ sub parse_command {
     my ($rtype, $rid, $rest) = $line =~ m{^([a-z_]+)/($UUID_RE)/(\S.*)$};
     return undef unless defined $rest && $CMD_TYPES{$rtype};
     my (%kv, $bridge);
+    # smart_scene=<name or number>: the only text value; a name may contain
+    # spaces and %-escapes, it ends at the next "&"
+    if ($rtype eq 'grouped_light' && $rest =~ s/(?:^|&)\s*smart_scene=([^&]*)//i) {
+        my $v = $1;
+        $v =~ s/%([0-9A-Fa-f]{2})/chr(hex $1)/ge;
+        $v = _utf8_text($v);
+        $v =~ s/^\s+|\s+$//g;
+        if ($v =~ /^\d+(?:[.,]\d+)?$/) { $v =~ tr/,/./; $kv{smart_scene} = int($v + 0.5); }
+        elsif (length $v)              { return undef if length($v) > 64; $kv{smart_scene_name} = $v; }
+        else                           { $kv{smart_scene} = 0; }
+        $rest =~ s/^&+//;
+        $rest = '' unless $rest =~ /\S/;
+    }
     for my $part (split /[&;\s]+/, $rest) {
         next unless length $part;
         my ($k, $v) = split /=/, $part, 2;
@@ -1124,6 +1180,14 @@ sub parse_command {
     }
     return undef unless %kv;
     return { rtype => $rtype, rid => lc $rid, kv => \%kv, bridge => $bridge };
+}
+
+# Bytes from UDP or a URL are UTF-8; characters stay as they are
+sub _utf8_text {
+    my ($v) = @_;
+    return $v if utf8::is_utf8($v) || $v !~ /[\x80-\xff]/;
+    my $d = eval { Encode::decode('UTF-8', $v, Encode::FB_CROAK()) };
+    return defined $d ? $d : $v;
 }
 
 sub _clamp {
@@ -1238,6 +1302,51 @@ sub build_payloads {
     return (undef, "unsupported resource type $t");
 }
 
+# Smart scenes of the room or zone of a grouped_light: [ { rid, name, key, n } ]
+sub smart_of_room {
+    my ($gl) = @_;
+    my $info = smart_info();
+    return [ sort { $a->{n} <=> $b->{n} || $a->{rid} cmp $b->{rid} }
+             map { { rid => $_, %{ $info->{$_} } } } grep { ($info->{$_}{g} // '') eq $gl } keys %$info ];
+}
+
+sub smart_command {
+    my ($cfg, $cmd) = @_;
+    my $gl   = $cmd->{rid};
+    my $list = smart_of_room($gl);
+    my %pass = (bridge => $cmd->{bridge});
+    if (!exists $cmd->{kv}{smart_scene_name} && ($cmd->{kv}{smart_scene} // 0) <= 0) {
+        return { ok => 1, msg => 'smart_scene 0 - this room or zone has no smart scene' } unless @$list;
+        my @r = map { execute($cfg, { rtype => 'smart_scene', rid => $_->{rid}, kv => { on => 0 }, %pass }) } @$list;
+        return { ok => (grep { $_->{ok} } @r) ? 1 : 0,
+                 msg => 'smart_scene 0 - stopped ' . join(', ', map { "'$_->{name}'" } @$list) };
+    }
+    my $hit;
+    if (exists $cmd->{kv}{smart_scene_name}) {
+        my $want = $cmd->{kv}{smart_scene_name};
+        my $key  = smart_key($want);
+        ($hit) = grep { lc($_->{name}) eq lc($want) } @$list;   # exact name first ("Natural light 2")
+        ($hit) = grep { $_->{key} eq $key } @$list unless $hit;
+        return { ok => 0, msg => "this room or zone has no smart scene named '$want'"
+                 . (@$list ? ' (it has: ' . join(', ', map { "'$_->{name}'" } @$list) . ')' : '') } unless $hit;
+    }
+    else {
+        my $n = $cmd->{kv}{smart_scene};
+        ($hit) = grep { $_->{n} == $n } @$list;
+        return { ok => 0, msg => "this room or zone has no smart scene number $n" } unless $hit;
+    }
+    my $r = execute($cfg, { rtype => 'smart_scene', rid => $hit->{rid}, kv => { on => 1 }, %pass });
+    return { ok => 0, msg => "smart scene '$hit->{name}': $r->{msg}" } unless $r->{ok};
+    my $msg = "smart scene $hit->{n}: '$hit->{name}' activated";
+    if (exists $cmd->{kv}{bri}) {
+        my %kv = (bri => $cmd->{kv}{bri});
+        $kv{tt} = $cmd->{kv}{tt} if exists $cmd->{kv}{tt};
+        my $b = execute($cfg, { rtype => 'grouped_light', rid => $gl, kv => \%kv, %pass });
+        $msg .= $b->{ok} ? ", brightness $cmd->{kv}{bri} %" : ", brightness not set: $b->{msg}";
+    }
+    return { ok => 1, msg => $msg };
+}
+
 # Executes a parsed command. Returns { ok, msg }.
 sub execute {
     my ($cfg, $cmd) = @_;
@@ -1248,6 +1357,11 @@ sub execute {
     # or zone, copied from the source chosen for that scene
     if ($cmd->{rtype} eq 'grouped_light' && exists $cmd->{kv}{scene_copy}) {
         return copy_by_number($cfg, $cmd->{rid}, int($cmd->{kv}{scene_copy} + 0.5));
+    }
+    # grouped_light/<uuid>/smart_scene=<name|n>[&bri=]: activate a smart scene
+    # of that room or zone (0 = stop the smart scenes of that room)
+    if ($cmd->{rtype} eq 'grouped_light' && (exists $cmd->{kv}{smart_scene} || exists $cmd->{kv}{smart_scene_name})) {
+        return smart_command($cfg, $cmd);
     }
     # grouped_light/<uuid>/scene=<n>: recall scene number n of that room or zone
     if ($cmd->{rtype} eq 'grouped_light' && exists $cmd->{kv}{scene}) {
@@ -2010,6 +2124,7 @@ sub _in_applies {
     return 0 if $t eq 'light' && ($field eq 'x' || $field eq 'y') && !$s->{has_color};
     return 0 if $t eq 'light' && ($field eq 'ct' || $field eq 'ctk') && !$s->{has_ct};
     return 0 if $field eq 'scene' && !$s->{has_scenes};
+    return 0 if $field eq 'smart_scene_no' && !$s->{has_smart};
     return 1;
 }
 
@@ -2019,6 +2134,7 @@ sub _out_applies {
     return 0 if $t eq 'light' && $key eq 'ctk' && !$s->{has_ct};
     return 0 if $t eq 'light' && $key eq 'rgb' && !$s->{has_ct} && !$s->{has_color};
     return 0 if $key eq 'scene' && !$s->{has_scenes};
+    return 0 if $key eq 'smart_scene' && !$s->{has_smart};
     return 0 if $key eq 'scene_copy' && ($s->{kind} // '') !~ /^(?:room|zone)$/;
     return 1;
 }

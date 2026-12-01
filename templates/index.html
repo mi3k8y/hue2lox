@@ -584,10 +584,15 @@ function h2lCopySubmit(i) {
   <p class="h2l-hint">A smart scene such as <em>Natural light</em> switches between scenes of its room or zone by time of day.
     Copying it first copies those scenes into the target (a scene of the same name that is already there is used as it is)
     and then creates the smart scene with the same timeslots. A smart scene of the same name in the target is left alone.</p>
+  <p class="h2l-hint">From Loxone: <span class="h2l-mono">grouped_light/&lt;uuid&gt;/smart_scene=&lt;v&gt;</span> starts smart scene number &lt;v&gt;
+    of that room or zone (0 stops it); a name works too: <span class="h2l-mono">smart_scene=Natural light</span>, optional <span class="h2l-mono">&amp;bri=</span>.
+    Back comes <span class="h2l-mono">hue/grouped_light/&lt;uuid&gt;/smart_scene_no=&lt;n&gt;</span> (analog, 0 = none) and
+    <span class="h2l-mono">.../smart_scene=&lt;name|0&gt;</span>. Numbers follow the name, "Natural light 2" counts as "Natural light"; they never change by themselves.</p>
   <table class="h2l-table">
-    <tr><th style="width:22%">Smart scene</th><th>Rooms and zones that have it</th><th style="width:34%">Source for copies</th><th style="width:110px">&nbsp;</th></tr>
+    <tr><th style="width:60px">Number</th><th style="width:22%">Smart scene</th><th>Rooms and zones that have it</th><th style="width:34%">Source for copies</th><th style="width:110px">&nbsp;</th></tr>
     <TMPL_LOOP SMART_ROWS>
     <tr class="h2l-mrow">
+      <td><b><TMPL_VAR SM_NO></b></td>
       <td><TMPL_VAR SM_NAME></td>
       <td><span class="h2l-badge"><TMPL_VAR SM_COUNT></span> <span class="h2l-muted"><TMPL_VAR SM_ROOMS></span></td>
       <td><select data-role="none" class="h2l-in" id="h2lsrc_<TMPL_VAR SM_IDX>">
@@ -596,7 +601,7 @@ function h2lCopySubmit(i) {
       <td><button data-role="none" class="h2l-btn h2l-btn-light h2l-btn-sm" type="button" onclick="h2lCopyToggle(<TMPL_VAR SM_IDX>)">Copy to...</button></td>
     </tr>
     <tr class="h2l-copyrow" id="h2lcr_<TMPL_VAR SM_IDX>" style="display:none;">
-      <td colspan="4" style="background:#f6f9ff;">
+      <td colspan="5" style="background:#f6f9ff;">
         <div class="h2l-fields">
           <label style="font-weight:bold;"><input data-role="none" class="h2l-ck" type="checkbox" name="missing" value="1" form="h2lc_<TMPL_VAR SM_IDX>"
             onchange="h2lCopyMissing(<TMPL_VAR SM_IDX>, this.checked)">all rooms and zones where it is missing (<TMPL_VAR SM_MISSING>)</label><br>
@@ -801,6 +806,7 @@ function h2lFieldsDirty() {
     <tr><td></td><td class="h2l-mono">alert=1</td><td>blink once (identify)</td></tr>
     <tr><td>grouped_light</td><td class="h2l-mono">scene=&lt;n&gt;</td><td>recall scene number n of that room or zone; optional <span class="h2l-mono">&amp;dynamic=1</span>, <span class="h2l-mono">&amp;bri=</span>, <span class="h2l-mono">&amp;tt=</span></td></tr>
     <tr><td></td><td class="h2l-mono">scene_copy=&lt;n&gt;</td><td>create scene number n in that room or zone, copied from its source (tab <em>Scene numbers</em>); never overwrites</td></tr>
+    <tr><td></td><td class="h2l-mono">smart_scene=&lt;n|name&gt;</td><td>start smart scene number n (tab <em>Scene numbers</em>) or the one of that name in that room or zone, e.g. <span class="h2l-mono">smart_scene=Natural light</span>; 0 stops it; optional <span class="h2l-mono">&amp;bri=</span>, <span class="h2l-mono">&amp;tt=</span></td></tr>
     <tr><td>bridge</td><td class="h2l-mono">scene_delete_except=1,2,101-108</td><td>delete every scene whose number is not in the list (address: <span class="h2l-mono">bridge/&lt;bridge id&gt;/...</span> or <span class="h2l-mono">bridge/all/...</span>); scenes used by smart scenes are kept; runs in the background, result in the log. Add <span class="h2l-mono">&amp;dry_run=1</span> to only log what would be deleted.</td></tr>
     <tr><td>scene</td><td class="h2l-mono">recall=1</td><td>recall the scene</td></tr>
     <tr><td></td><td class="h2l-mono">recall=2</td><td>recall as dynamic scene; optional <span class="h2l-mono">&amp;speed=0..1</span></td></tr>

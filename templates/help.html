@@ -28,6 +28,13 @@ A watchdog (cron, every minute) restarts the daemon if it is not running.</p>
 (palette, colours, brightness, gradient points, auto-dynamic and speed, spread over the target's lights). The copy has the same name and so the same number.
 Existing scenes of that name are never overwritten. From Loxone: <code>grouped_light/&lt;uuid&gt;/scene_copy=&lt;n&gt;</code>.</p>
 
+<h3>Smart scenes</h3>
+<p>Smart scenes such as <em>Natural light</em> get numbers of their own (tab <em>Scene numbers</em>, section <em>Smart scenes</em>).
+<code>grouped_light/&lt;uuid&gt;/smart_scene=&lt;n&gt;</code> starts number n of that room or zone, <code>smart_scene=Natural light</code>
+does the same by name (spaces and UTF-8 are fine, in a URL use <code>%20</code>), <code>smart_scene=0</code> stops it; <code>&amp;bri=</code> sets the
+brightness right after. The state comes back as <code>hue/grouped_light/&lt;uuid&gt;/smart_scene_no=&lt;n&gt;</code> for a Virtual UDP Input
+(0 = none) and <code>hue/grouped_light/&lt;uuid&gt;/smart_scene=&lt;name|0&gt;</code>.</p>
+
 <h3>Deleting scenes</h3>
 <p>A Hue bridge holds about 200 scenes; when it is full, creating or copying a scene fails with <code>507 Insufficient Storage</code>
 (the log then says <em>bridge scene storage full</em>). On the <em>Scene numbers</em> tab, <em>Delete scenes</em> takes a keep list -

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 - 2026-12-01
+- Start smart scenes from Loxone: `grouped_light/<uuid>/smart_scene=<number|name>` activates the smart scene of that room or zone via `PUT /clip/v2/resource/smart_scene/<id>` with `{"recall":{"action":"activate"}}`; names may contain spaces and UTF-8 (`%20` in URLs), the exact name wins over a numbered variant ("Natural light 2"); `smart_scene=0` stops the smart scenes of that room; optional `&bri=` / `&tt=` set the brightness right after
+- Smart scenes are numbered like scenes (by name, "Natural light 2" counts as "Natural light"; numbers never change by themselves) and the numbers are shown in the Smart scenes section
+- State back to Loxone: `hue/grouped_light/<uuid>/smart_scene_no=<n>` (analog, 0 = none, in the Virtual UDP Input template) and `hue/grouped_light/<uuid>/smart_scene=<name|0>`
+- New template fields: input "smart scene number" and output "smart scene number" for every room and zone that has smart scenes
+- UDP datagrams to the Miniserver are always sent as UTF-8 bytes
+
 ## 0.6.1 - 2026-12-01
 - Fixed: bulk delete now also keeps every scene assigned to a switch (Tap Dial, dimmer switch) or an automation in the Hue app - any scene referenced by a `behavior_instance` configuration and any scene recalled by a v1 rule of older switches. 0.6.0 protected only the scenes used by smart scenes.
 - Preview, dry run and log show separately how many scenes are kept because of smart scenes and because of switches or automations

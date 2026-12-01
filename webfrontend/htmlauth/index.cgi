@@ -849,7 +849,8 @@ if ($page eq 'scenes') {
     }
     my $idx = 10000;
     my @rows;
-    for my $key (sort { lc($by_key{$a}[0]{name}) cmp lc($by_key{$b}[0]{name}) } keys %by_key) {
+    my $sn = $cfg->{smart_numbers} || {};
+    for my $key (sort { ($sn->{$a} // 1e9) <=> ($sn->{$b} // 1e9) || lc($by_key{$a}[0]{name}) cmp lc($by_key{$b}[0]{name}) } keys %by_key) {
         my @inst = sort { $b->{nlights} <=> $a->{nlights} || lc($a->{group} // '') cmp lc($b->{group} // '') } @{ $by_key{$key} };
         my %have = map {; "$_->{b}|$_->{gid}" => 1 } @inst;
         my @t = map {
@@ -862,6 +863,7 @@ if ($page eq 'scenes') {
             SM_IDX     => ++$idx,
             SM_HEX     => scene_hex($key),
             SM_NAME    => $inst[0]{name},
+            SM_NO      => ($cfg->{smart_numbers} || {})->{$key} // '-',
             SM_COUNT   => scalar @inst,
             SM_ROOMS   => join(', ', sort map { ($multi ? "$_->{bname}: " : '') . ($_->{group} // '?') } @inst),
             SM_SOURCES => [ map { {
