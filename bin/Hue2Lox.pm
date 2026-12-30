@@ -1347,6 +1347,28 @@ sub smart_command {
     return { ok => 1, msg => $msg };
 }
 
+# Sends a command to the bridge. A busy bridge rejects requests with HTTP 429
+# or 503; the command is then repeated after a short pause, at most 4 times.
+# After giving up there is only one attempt per command for 10 seconds, so
+# that an overloaded bridge does not hold up the daemon for long.
+my %BUSY_UNTIL;
+
+sub put_command {
+    my ($b, $path, $body) = @_;
+    my $r;
+    for my $try (0 .. 4) {
+        $r = api($b, 'PUT', $path, $body, 8);
+        unless ($r->{code} == 429 || $r->{code} == 503) {
+            delete $BUSY_UNTIL{ $b->{id} };
+            return $r;
+        }
+        return $r if ($BUSY_UNTIL{ $b->{id} } // 0) > time;
+        Time::HiRes::sleep(0.25 * ($try + 1)) if $try < 4;
+    }
+    $BUSY_UNTIL{ $b->{id} } = time + 10;
+    return $r;
+}
+
 # Executes a parsed command. Returns { ok, msg }.
 sub execute {
     my ($cfg, $cmd) = @_;
@@ -1400,7 +1422,7 @@ sub execute {
     for my $b (@candidates) {
         my $all_ok = 1;
         for my $p (@$payloads) {
-            my $r = api($b, 'PUT', $path, $p, 8);
+            my $r = put_command($b, $path, $p);
             unless ($r->{ok}) {
                 $all_ok = 0;
                 $last   = "$b->{name}: " . ($r->{error} // $r->{status});
