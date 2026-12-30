@@ -1182,6 +1182,71 @@ sub parse_command {
     return { rtype => $rtype, rid => lc $rid, kv => \%kv, bridge => $bridge };
 }
 
+# Keys that start something, as opposed to keys that set a level
+my %TRIGGER = map { $_ => 1 } qw(scene scene_copy smart_scene smart_scene_name recall dynamic alert);
+my %COLOUR  = (ct => 'ct', ctk => 'ctk', x => 'xy', y => 'xy');
+
+# May a newer command for the same resource be put into the same request as
+# the older one? Only if one request has the same effect as both in a row.
+sub _mergeable {
+    my ($old, $new) = @_;
+    return 1 if join(' ', sort keys %$old) eq join(' ', sort keys %$new);
+    my %colour;
+    for my $kv ($old, $new) {
+        for my $k (keys %$kv) {
+            return 0 if $k !~ /^(?:on|bri|tt|ct|ctk|x|y)$/;      # scenes, rgb, dim, ...
+            return 0 if ($k eq 'on' || $k eq 'bri') && $kv->{$k} <= 0;    # switches off
+            $colour{ $COLOUR{$k} } = 1 if $COLOUR{$k};
+        }
+    }
+    return keys %colour > 1 ? 0 : 1;
+}
+
+# Does the newer command set everything the older one set? Relative steps
+# are never superseded, and neither is a trigger by the 0 of its pulse.
+sub _superseded {
+    my ($old, $new) = @_;
+    for my $k (keys %$old) {
+        return 0 if !exists $new->{$k} || $k eq 'dim';
+        return 0 if $TRIGGER{$k} && $old->{$k} && !$new->{$k};
+    }
+    return 1;
+}
+
+# Adds a command to the queue of the daemon. A command that supersedes a
+# waiting one for the same resource replaces it; the order in which the
+# Miniserver sent the commands is kept, so the last one always wins.
+sub queue_command {
+    my ($queue, $c) = @_;
+    my $kv  = $c->{kv};
+    my $set = join(' ', sort keys %$kv);
+    my @own = grep { $queue->[$_]{rtype} eq $c->{rtype} && $queue->[$_]{rid} eq $c->{rid} } 0 .. $#$queue;
+    my @same = grep { join(' ', sort keys %{ $queue->[$_]{kv} }) eq $set } @own;
+
+    # A trigger sent as a pulse (value, then 0 right after): the 0 must not
+    # cancel the trigger that is still waiting
+    if (@same) {
+        my $m = $queue->[ $same[-1] ]{kv};
+        if (grep { $TRIGGER{$_} && !$kv->{$_} && $m->{$_} } keys %$kv) {
+            for my $k (keys %$kv) { $m->{$k} = $kv->{$k} unless $TRIGGER{$k} && !$kv->{$k}; }
+            return;
+        }
+    }
+
+    my %new = (%$c, kv => {%$kv});
+    if (@own && _mergeable($queue->[ $own[-1] ]{kv}, $kv)) {
+        my ($old) = splice(@$queue, $own[-1], 1);
+        $new{kv} = { %{ $old->{kv} }, %$kv };
+        $new{kv}{dim} += $old->{kv}{dim} if exists $kv->{dim} && exists $old->{kv}{dim};    # relative steps add up
+        $new{bridge} //= $old->{bridge};
+    }
+    @$queue = grep {
+        $_->{rtype} ne $c->{rtype} || $_->{rid} ne $c->{rid} || !_superseded($_->{kv}, $new{kv})
+    } @$queue;
+    push @$queue, \%new;
+    return;
+}
+
 # Bytes from UDP or a URL are UTF-8; characters stay as they are
 sub _utf8_text {
     my ($v) = @_;

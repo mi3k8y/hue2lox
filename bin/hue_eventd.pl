@@ -207,14 +207,10 @@ sub spawn {
 # SUPERVISOR: commands from the Miniserver
 # ============================================================
 sub handle_commands {
-    my (%merged, @order);
-    # Keys that start something, as opposed to keys that set a level.
-    # (Declared here, not at file level: the main loop above never returns,
-    # so a file-level initialisation below it would never run.)
-    my %TRIGGER = (scene => 1, scene_copy => 1, smart_scene => 1, recall => 1, dynamic => 1, alert => 1);
+    my @queue;
     # Drain everything that is queued and merge per resource: when a slider
-    # floods us, only the latest value of each key reaches the bridge.
-    while (@order < 200) {
+    # floods us, only the latest value reaches the bridge.
+    while (@queue < 200) {
         my $peer = $CMD->recv(my $buf, 8192, MSG_DONTWAIT);
         last unless defined $peer;
         for my $line (split /[\r\n]+/, $buf) {
@@ -227,32 +223,11 @@ sub handle_commands {
                 lwarn_limited("Rejected command: $line");
                 next;
             }
-            my $key = "$c->{rtype}/$c->{rid}";
-            if (my $m = $merged{$key}) {
-                for my $k (keys %{ $c->{kv} }) {
-                    my $v = $c->{kv}{$k};
-                    if ($k eq 'dim' && exists $m->{kv}{dim}) {
-                        $m->{kv}{dim} += $v;                 # relative steps add up
-                    }
-                    elsif ($TRIGGER{$k} && !$v && $m->{kv}{$k}) {
-                        # A trigger sent as a pulse (value, then 0 right after):
-                        # the 0 must not cancel the trigger that is still waiting
-                    }
-                    else {
-                        $m->{kv}{$k} = $v;                   # levels: the newest wins
-                    }
-                }
-                $m->{bridge} = $c->{bridge} if defined $c->{bridge};
-            }
-            else {
-                $merged{$key} = $c;
-                push @order, $key;
-            }
+            Hue2Lox::queue_command(\@queue, $c);
         }
     }
-    for my $key (@order) {
-        my $c    = $merged{$key};
-        my $text = "$key/" . join('&', map { "$_=$c->{kv}{$_}" } sort keys %{ $c->{kv} });
+    for my $c (@queue) {
+        my $text = "$c->{rtype}/$c->{rid}/" . join('&', map { "$_=$c->{kv}{$_}" } sort keys %{ $c->{kv} });
         my $r    = Hue2Lox::execute($cfg, $c);
         Hue2Lox::monitor(RX => "$text  -> $r->{msg}");
         if ($r->{ok}) { ldeb("Command $text -> $r->{msg}"); }
